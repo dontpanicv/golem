@@ -83,9 +83,9 @@ The endless Golem chat compacts itself when its context gets long.
 
 Each routine keeps one durable conversation and its full transcript. A new run starts a new active context with its
 saved instructions and script result; a restart resumes that same run, boundary, and tool tasks. Progress stays in
-the routine's script store. A long run compacts between tool rounds at 160 KiB of serialized input, and a provider
-guard refuses routine input above 256 KiB. These are byte limits, not exact token counts. Older runs remain available
-in the chat and through search.
+the routine's script store. A long run compacts between tool rounds at 320 KiB of serialized input, and a provider
+guard refuses routine input above 512 KiB. These are byte limits, not exact token counts, and a picture counts with
+all of its base64, so a routine run reads text only. Older runs remain available in the chat and through search.
 
 ### Code mode
 

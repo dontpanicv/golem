@@ -284,7 +284,7 @@ test("an oversized routine input is refused before the provider is called", asyn
     "Daily"
   );
   await expect(
-    instruct(golem.app.chats, chat, "source ".repeat(50_000), "oversized")
+    instruct(golem.app.chats, chat, "source ".repeat(100_000), "oversized")
   ).rejects.toThrow("Input budget exceeded");
   expect(calls).toBe(0);
 });
@@ -325,7 +325,7 @@ test("a long run compacts between complete tool rounds and keeps its source and 
     await instruct(golem.app.chats, chat, "Inspect source-123", "long")
   ).toBe("Source-123 checked.");
   expect(summaries).toBeGreaterThan(0);
-  expect(Math.max(...requests)).toBeLessThan(256 * 1024);
+  expect(Math.max(...requests)).toBeLessThan(512 * 1024);
   const conversation = await conversationOf(golem.app.chats, chat);
   expect(
     (
@@ -336,6 +336,34 @@ test("a long run compacts between complete tool rounds and keeps its source and 
     "Source-123 checked."
   );
 }, 10_000);
+
+test("a routine run reads no pictures and continues with the refusal", async () => {
+  const [picture] = await golem.app.chats.upload(workspaceId, topicId, alice, [
+    new File(["a screenshot"], "screenshot.png", { type: "image/png" }),
+  ]);
+  let refusal = "";
+  respond((context) => {
+    const last = context.messages.at(-1)!;
+    if (last.role === "toolResult") {
+      refusal = JSON.stringify(last);
+      return fauxAssistantMessage("Read the text only.");
+    }
+    return fauxAssistantMessage(
+      [fauxToolCall("read_file", { file: picture!.id })],
+      { stopReason: "toolUse" }
+    );
+  });
+  const chat = await golem.app.chats.startAgentChat(
+    workspaceId,
+    topicId,
+    "Daily"
+  );
+  expect(
+    await instruct(golem.app.chats, chat, "Read the screenshot", "picture")
+  ).toBe("Read the text only.");
+  expect(refusal).toContain("A routine run reads no pictures");
+  expect(refusal).not.toContain('"type":"image"');
+});
 
 function respond(response: FauxResponseFactory) {
   golem.faux.setResponses(Array.from({ length: 500 }, () => response));

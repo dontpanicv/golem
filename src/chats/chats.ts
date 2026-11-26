@@ -323,6 +323,10 @@ const MAX_MACHINE_FILE = 1024 ** 3;
 const ORCHESTRATOR_TOKENS = 48_000;
 /** A compaction needs this many new messages since the one before, so a long message that stays cannot repeat it. */
 const COMPACTION_MESSAGES = 8;
+/** The most that one model request of a routine run holds, as bytes of JSON; the provider guard refuses more. */
+const ROUTINE_INPUT_BYTES = 512 * 1024;
+/** Above this many bytes of messages, a routine run compacts between tool rounds. */
+const ROUTINE_COMPACT_BYTES = 320 * 1024;
 /** How long a workspace waits after a change before its new messages go to the memory and the briefs. */
 const CATCH_UP_MS = 2000;
 /** How often a workspace looks for topics whose briefs can take in their new messages. */
@@ -1688,6 +1692,15 @@ export class Chats {
       : undefined;
   }
 
+  /** True when the agent works on a routine's run, which has an input budget. */
+  private async routineRun(conversation: Conversation): Promise<boolean> {
+    const input = await this.latestInput(conversation);
+    return (
+      input?.kind === TASK &&
+      (input.data as unknown as Task).source === "routine"
+    );
+  }
+
   /** The newest message an agent works on: a person's, another chat's agent's, or work that no person typed. */
   private async latestInput(
     conversation: Conversation
@@ -2889,17 +2902,13 @@ export class Chats {
     const conversation = await this.conversation(
       this.chatOf(workspaceId, conversationId)
     );
-    const input = await this.latestInput(conversation);
-    if (
-      input?.kind !== TASK ||
-      (input.data as unknown as Task).source !== "routine"
-    ) {
+    if (!(await this.routineRun(conversation))) {
       return;
     }
     const context = await conversation.context(BACKGROUND_CONTEXT);
     if (
       Buffer.byteLength(JSON.stringify({ messages: context.messages })) <
-      160 * 1024
+      ROUTINE_COMPACT_BYTES
     ) {
       return;
     }
@@ -3176,15 +3185,13 @@ export class Chats {
             ) || undefined
           );
         }),
-        section("input_budget", async ({ conversationId }) => {
-          const input = await this.latestInput(
+        section("input_budget", async ({ conversationId }) =>
+          (await this.routineRun(
             await this.conversation(this.chatOf(workspaceId, conversationId))
-          );
-          return input?.kind === TASK &&
-            (input.data as unknown as Task).source === "routine"
-            ? String(256 * 1024)
-            : undefined;
-        }),
+          ))
+            ? String(ROUTINE_INPUT_BYTES)
+            : undefined
+        ),
       ],
       hooks: [
         hook(GenerationTask, {
@@ -3990,28 +3997,19 @@ export class Chats {
         });
         const type = Bun.file(path).type.split(";")[0]!;
         if (type.startsWith("image/")) {
-          this.images ??= createNodePhotonImages();
-          const images = await this.images;
-          let image = await images.prepare(
-            await Bun.file(path).bytes(),
-            type,
-            DEFAULT_IMAGE_LIMITS
-          );
-          if (!image) {
-            // Photon cannot decode HEIC, the iPhone's format.
-            const jpeg = await this.hooks.picture(path);
-            image = jpeg
-              ? await images.prepare(jpeg, "image/jpeg", DEFAULT_IMAGE_LIMITS)
-              : undefined;
+          // The input budget counts all of a picture's base64, so one picture can end a routine's run.
+          if (
+            await this.routineRun(
+              await this.conversation(
+                this.chatOf(workspaceId, api.conversationId)
+              )
+            )
+          ) {
+            throw new Error(
+              `A routine run reads no pictures, so ${name} stays closed. Use the text of its message.`
+            );
           }
-          if (!image) {
-            throw new Error(`Golem cannot open the picture ${name}.`);
-          }
-          return {
-            output: [
-              { type: "image", data: image.data, mimeType: image.mimeType },
-            ],
-          };
+          return { output: [await this.modelPicture(path, type, name)] };
         }
         const text = args.source
           ? await sourceText(path, type)
@@ -4028,6 +4026,32 @@ export class Chats {
         };
       },
     });
+  }
+
+  /** A picture file in a size and format that the model takes. */
+  private async modelPicture(path: string, type: string, name: string) {
+    this.images ??= createNodePhotonImages();
+    const images = await this.images;
+    let image = await images.prepare(
+      await Bun.file(path).bytes(),
+      type,
+      DEFAULT_IMAGE_LIMITS
+    );
+    if (!image) {
+      // Photon cannot decode HEIC, the iPhone's format.
+      const jpeg = await this.hooks.picture(path);
+      image = jpeg
+        ? await images.prepare(jpeg, "image/jpeg", DEFAULT_IMAGE_LIMITS)
+        : undefined;
+    }
+    if (!image) {
+      throw new Error(`Golem cannot open the picture ${name}.`);
+    }
+    return {
+      type: "image" as const,
+      data: image.data,
+      mimeType: image.mimeType,
+    };
   }
 
   /** Lets the agent show people a picture or file it made, such as a screenshot of a machine or of its browser. */
