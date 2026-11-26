@@ -193,7 +193,11 @@ export class Artifacts {
   create(
     chat: ChatRef,
     topicId: string | null,
-    input: ArtifactInput & { readonly requestKey: string }
+    input: ArtifactInput & {
+      readonly requestKey: string;
+      /** The person it serves, or `golem`. */
+      readonly createdBy?: string;
+    }
   ): Artifact {
     const title = checkedTitle(input.title);
     const html = checkedHtml(input.html);
@@ -206,7 +210,7 @@ export class Artifacts {
     }
     this.database
       .query(
-        "INSERT INTO artifact (id, workspace_id, topic_id, chat_id, title, html, visibility, request_key, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'golem', ?, ?)"
+        "INSERT INTO artifact (id, workspace_id, topic_id, chat_id, title, html, visibility, request_key, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       )
       .run(
         this.newName(),
@@ -217,6 +221,7 @@ export class Artifacts {
         html,
         checkedVisibility(input.visibility ?? "members"),
         input.requestKey,
+        input.createdBy ?? "golem",
         now,
         now
       );

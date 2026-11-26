@@ -113,6 +113,12 @@ test("an agent makes an artifact in its chat, changes it, and reads and writes i
   expect(artifact.id).toMatch(/^[a-z]+(-[a-z]+){3}$/);
   expect(new Set(artifact.id.split("-")).size).toBe(4);
   expect(toolResults.at(-1)).toContain(artifact.url);
+  // Alice asked for it, so she made it.
+  expect(
+    golem.app.database
+      .query("SELECT created_by AS createdBy FROM artifact WHERE id = ?")
+      .get(artifact.id)
+  ).toEqual({ createdBy: alice.id });
 
   expect(
     await useTool("artifacts_edit", {

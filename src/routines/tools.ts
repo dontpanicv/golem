@@ -180,7 +180,8 @@ export function routineTools(
           instructions: args.instructions,
           script: args.script,
           id: randomUUIDv5(`golem:${workspaceId}:${api.taskId}`, "url"),
-          createdBy: requester?.id ?? "golem",
+          createdBy:
+            requester?.id ?? (await realmOf(api.conversationId)) ?? "golem",
         });
         return {
           output: [
@@ -227,7 +228,7 @@ export function routineTools(
             ...changes,
             place: placeOf({ place, event, person }, requester?.id ?? null),
           },
-          requester?.id ?? "golem"
+          requester?.id ?? (await realmOf(api.conversationId)) ?? "golem"
         );
         return {
           output: [

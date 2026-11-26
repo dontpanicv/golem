@@ -225,7 +225,7 @@ export class Workspaces {
   }
 
   /**
-   * Adds a topic to a workspace; `createdBy` is a person's id, or `golem` for a topic an agent made, and `ownerId`
+   * Adds a topic to a workspace; `createdBy` is a person's id, also for a topic an agent made for them, or `golem`; `ownerId`
    * the person of a private topic. Names are unique in the workspace, private ones too.
    */
   addTopic(
@@ -380,7 +380,7 @@ export class Workspaces {
 
   /**
    * Adds a chat to a topic of the workspace. `Chats` checks who asks, names the chat, and creates its
-   * conversation; `createdBy` is a person's id, or `golem` for a chat an agent started. Each person has at most one
+   * conversation; `createdBy` is a person's id, also for a chat an agent started for them, or `golem`. Each person has at most one
    * `orchestrator` chat in a workspace, their own.
    */
   registerChat(

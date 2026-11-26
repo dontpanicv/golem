@@ -511,6 +511,17 @@ test("an answer waits while the chat it asked works, and notifies when that chat
   expect(notifications).toEqual([
     expect.objectContaining({ chatId: asking.id, text: "Done." }),
   ]);
+  // Alice asked for the chat, so she started it and moves it into her private topic.
+  const mine = golem.app.workspaces.createTopic(family.id, alice, "mine", true);
+  expect(
+    golem.app.workspaces.moveChat(
+      family.id,
+      alice.id,
+      alice.id,
+      asked.id,
+      mine.id
+    ).to.id
+  ).toBe(mine.id);
 });
 
 test("an answer notifies the person who asked unless a screen of theirs shows the chat, and agents and background work notify too", async () => {
@@ -2012,6 +2023,12 @@ test("an agent creates, searches, and merges topics, and a merge keeps everythin
     .topics(home.id, alice)
     .find((topic) => topic.name === "trips")!;
   expect(trips.summary).toBe("Family trips and holidays");
+  // Alice asked for it, so she made it.
+  expect(
+    golem.app.database
+      .query("SELECT created_by AS createdBy FROM topic WHERE id = ?")
+      .get(trips.id)
+  ).toEqual({ createdBy: alice.id });
   expect(await ask("Search topics summer holidays")).toBe(
     "#trips: Family trips and holidays"
   );

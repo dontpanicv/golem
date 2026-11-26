@@ -1019,16 +1019,19 @@ export class Chats {
       .finally(() => this.choosingIcon.delete(topicId));
   }
 
-  /** Starts a chat that an agent owns, such as the chat of a routine, without a first message. */
+  /**
+   * Starts a chat that an agent works in, such as the chat of a routine, without a first message. It is started by
+   * the person it serves, else by Golem; a request `id` makes a second call find the same chat.
+   */
   async startAgentChat(
     workspaceId: string,
     topicId: string,
     title: string,
-    request?: { id: string; personId: string }
+    request?: { id?: string; personId: string }
   ): Promise<ChatSummary & ChatRef> {
-    const id = request ? randomUUIDv5(request.id, "url") : randomUUID();
+    const id = request?.id ? randomUUIDv5(request.id, "url") : randomUUID();
     const existing =
-      request &&
+      request?.id &&
       this.registry
         .chatsIn(workspaceId, request.personId)
         .find((chat) => chat.id === id);
@@ -1041,7 +1044,7 @@ export class Chats {
       topicId,
       title: titleOf(title),
       conversationId: conversation.id,
-      createdBy: "golem",
+      createdBy: request?.personId ?? "golem",
     });
     return this.registry.chatOf(workspaceId, conversation.id)!;
   }
@@ -3534,7 +3537,7 @@ export class Chats {
         const topic = this.registry.addTopic(
           workspaceId,
           args.name,
-          "golem",
+          realm ?? "golem",
           args.private ? realm : null
         );
         if (args.summary) {
@@ -3712,7 +3715,8 @@ export class Chats {
               topicId: topic.id,
               title: titleOf(args.title || args.message),
               conversationId: conversation.id,
-              createdBy: "golem",
+              // Started by the person it serves, so they may move it into their private topic.
+              createdBy: from.realm ?? requester?.id ?? "golem",
             }),
             workspaceId,
             conversationId: conversation.id,

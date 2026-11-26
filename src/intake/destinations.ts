@@ -128,7 +128,7 @@ export class IntakeDestinations {
         const topic = this.workspaces.addTopic(
           workspaceId,
           name,
-          "golem",
+          owner.id,
           owner.id
         );
         this.workspaces.setTopicSummary(

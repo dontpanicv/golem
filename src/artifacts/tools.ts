@@ -85,14 +85,12 @@ export function artifactTools(
       replay: "safe",
       execute: async ({ topic, ...args }, api) => {
         const chat = chatOf(api.conversationId);
-        const artifact = artifacts.create(
-          chat,
-          placeOf(chat, await realmOf(api.conversationId), topic),
-          {
-            ...args,
-            requestKey: `${workspaceId}:${api.taskId}`,
-          }
-        );
+        const realm = await realmOf(api.conversationId);
+        const artifact = artifacts.create(chat, placeOf(chat, realm, topic), {
+          ...args,
+          requestKey: `${workspaceId}:${api.taskId}`,
+          createdBy: realm ?? "golem",
+        });
         return text(
           `Made the artifact.\n${describe(artifact)}\nShow it in your answer with ![${artifact.title}](artifact:${artifact.id}).`
         );

@@ -681,7 +681,10 @@ export class Routines {
     const chat = await this.chats.startAgentChat(
       routine.workspaceId,
       routine.topicId,
-      routine.name
+      routine.name,
+      routine.createdBy === "golem"
+        ? undefined
+        : { personId: routine.createdBy }
     );
     this.database
       .query("UPDATE routine SET chat_id = ? WHERE id = ?")
