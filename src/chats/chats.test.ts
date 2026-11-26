@@ -1,13 +1,5 @@
-import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  rename,
-  rm,
-  truncate,
-} from "node:fs/promises";
+import { mkdtemp, readdir, rm, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -48,15 +40,14 @@ import {
   emojiOf,
   scriptWithDeadline,
 } from "./chats.ts";
-import { Memory } from "./memory.ts";
 
 let golem: TestApp;
 let alice: User;
 let bob: User;
 /** What each tool returned to the agent, in order. */
 const toolResults: string[] = [];
-/** The memory views that the orchestrator's compactions gave the agent. */
-const memoryViews: string[] = [];
+/** The summaries that the compactions gave the agents. */
+const compactionSummaries: string[] = [];
 /** The system prompts of the agents' requests. */
 const systemPrompts: string[] = [];
 /** The names of the tools offered to the model, for each request of an agent. */
@@ -76,7 +67,7 @@ beforeAll(async () => {
   alice = await person("Alice", "alice@example.com");
   bob = await person("Bob", "bob@example.com");
   // Chats run at the same time, so the model answers from what its conversation shows, not from a fixed order.
-  // The memory and the topic briefs ask the model in the background too.
+  // The topic briefs ask the model in the background too.
   golem.faux.setResponses(Array.from({ length: 300 }, () => agent));
 });
 afterAll(() => golem.close());
@@ -217,14 +208,13 @@ function agent(context: Context, options?: SimpleStreamOptions) {
       )
     );
   }
-  memoryViews.push(
+  compactionSummaries.push(
     ...context.messages
       .map(textOf)
-      .filter(
-        (message) =>
-          message.startsWith(
-            "The conversation history before this point was compacted"
-          ) || message.startsWith("This is your memory:")
+      .filter((message) =>
+        message.startsWith(
+          "The conversation history before this point was compacted"
+        )
       )
   );
   if (last.role === "toolResult") {
@@ -294,11 +284,6 @@ function agent(context: Context, options?: SimpleStreamOptions) {
       return call("merge_topic", { topic: topic!, into: into! });
     }
     return call("search_topics", { query: rest! });
-  }
-  if (text.endsWith("Zoom 0")) {
-    return fauxAssistantMessage([fauxToolCall("zoom", { id: 0, n: 1 })], {
-      stopReason: "toolUse",
-    });
   }
   if (text.endsWith("List the topics")) {
     return call("list_topics", {});
@@ -1351,7 +1336,7 @@ test("each member has an own orchestrator chat, which stays open, out of the top
   ).toBe(404);
 });
 
-test("a person's memory has only their own conversation, and search shows nobody else's own chat", async () => {
+test("search shows nobody else's own chat", async () => {
   const home = await golem.app.workspaces.create(alice, "Private");
   await golem.app.workspaces.addMember(home.id, alice, bob.email);
   const [general] = golem.app.workspaces.topics(home.id, alice);
@@ -1371,24 +1356,6 @@ test("a person's memory has only their own conversation, and search shows nobody
       (state) => !state.running && state.messages.length === 2
     );
   }
-  const { memories } = golem.app.chats as unknown as {
-    memories: Map<
-      string,
-      { view: (end: number) => string; count: () => number }
-    >;
-  };
-  const viewOf = (orchestrator: { id: string }) =>
-    until(
-      async () => memories.get(orchestrator.id),
-      (memory) => (memory?.count() ?? 0) >= 2
-    ).then((memory) => memory!.view(memory!.count()));
-  expect(await viewOf(bobs)).not.toContain("Dinner at seven");
-  expect(await viewOf(bobs)).not.toContain("4711");
-  expect(await viewOf(bobs)).toContain("My diary code is 8123");
-  expect(await viewOf(alices)).toContain("My diary code is 4711");
-  expect(await viewOf(alices)).not.toContain("Dinner at seven");
-  expect(await viewOf(alices)).not.toContain("8123");
-
   await golem.app.indexer.scan(home.id);
   const found = (searcher: User) =>
     golem.app.indexer
@@ -1397,139 +1364,6 @@ test("a person's memory has only their own conversation, and search shows nobody
   expect(await found(alice)).toContain(`chat:${alices.id}`);
   expect(await found(bob)).not.toContain(`chat:${alices.id}`);
 });
-
-test("memory keeps full worker results across rebuilds without copying worker work or old topic memory", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "golem-conversation-memory-"));
-  const home = await golem.app.workspaces.create(alice, "Reports");
-  const [general] = golem.app.workspaces.topics(home.id, alice);
-  const first = savingChats(
-    directory,
-    async () => undefined,
-    async () => null
-  );
-  let reopened: Chats | undefined;
-  try {
-    const orchestrator = await first.orchestrator(home.id, alice);
-    const oldDirectory = join(directory, "workspaces", home.id, "memories");
-    await mkdir(oldDirectory, { recursive: true });
-    const oldPath = join(oldDirectory, `${orchestrator.id}.sqlite`);
-    const oldMemory = new Memory(
-      oldPath,
-      async () => undefined,
-      async () => "unused"
-    );
-    oldMemory.add([
-      { chatId: "worker", messageId: 1, text: "Unrelated topic history" },
-    ]);
-    oldMemory.close();
-
-    await first.send(orchestrator.id, alice, "Keep the result");
-    await until(
-      () => first.messages(orchestrator),
-      (state) => !state.running && state.messages.length === 2
-    );
-    const result = `Complete result: ${"verified detail ".repeat(80)} final reference https://example.com/result`;
-    const worker = await first.startAgentChat(
-      home.id,
-      general!.id,
-      "Worker report"
-    );
-    await first.send(
-      worker.id,
-      alice,
-      `Run code: await tools.send_to_chat(${JSON.stringify({ chat: orchestrator.id, message: result })})`
-    );
-
-    await answeredIn(first, home.id, worker.id);
-    await until(
-      () => first.messages(orchestrator),
-      (state) => !state.running && state.messages.length === 3
-    );
-    const opened = first as unknown as { memories: Map<string, Memory> };
-    const memory = await until(
-      async () => opened.memories.get(orchestrator.id),
-      (value) => value?.count() === 3
-    );
-    const original = await memory!.zoom(2, 1);
-    expect(original).toContain(result);
-    expect(original).toContain(`chat:${worker.id}`);
-    expect(original).toContain("Golem: Ok.");
-    expect(original).not.toContain("Run code:");
-    expect(memory!.view(3)).not.toContain("Unrelated topic history");
-    expect(await memory!.zoom(0, 1)).toContain("Alice: Keep the result");
-
-    await first.send(
-      worker.id,
-      alice,
-      `Run code: await tools.send_to_chat(${JSON.stringify({ chat: orchestrator.id, message: "Quiet worker result" })})`
-    );
-    await until(
-      () => first.messages(orchestrator, true),
-      (state) => !state.running && state.messages.length === 4
-    );
-    await until(
-      async () => memory!.count(),
-      (count) => count === 4
-    );
-    expect(await memory!.zoom(3, 1)).toContain("Quiet worker result");
-    expect((await first.messages(orchestrator)).messages).toHaveLength(3);
-
-    await first.closeAll();
-    const memoryPath = join(
-      directory,
-      "workspaces",
-      home.id,
-      "chats",
-      orchestrator.id,
-      "memory.sqlite"
-    );
-    await rename(memoryPath, `${memoryPath}.saved`);
-    reopened = savingChats(
-      directory,
-      async () => undefined,
-      async () => null
-    );
-    const access = reopened as unknown as {
-      memories: Map<string, Memory>;
-      conversation: (chat: ChatRef) => Promise<Conversation>;
-    };
-    const conversation = await access.conversation(orchestrator);
-    await conversation.reset(
-      "Unrelated topic summary in old context",
-      BACKGROUND_CONTEXT
-    );
-    const rebuilt = await until(
-      async () => access.memories.get(orchestrator.id),
-      (value) => value?.count() === 4
-    );
-    expect(await rebuilt!.zoom(2, 1)).toBe(original);
-    expect(await rebuilt!.zoom(0, 1)).toContain("Alice: Keep the result");
-    expect(await rebuilt!.zoom(3, 1)).toContain("Quiet worker result");
-    const context = await until(
-      async () =>
-        (await conversation.context(BACKGROUND_CONTEXT)).messages
-          .map(textOf)
-          .join("\n"),
-      (text) => text.startsWith("This is your memory:")
-    );
-    expect(context).not.toContain("Unrelated topic summary");
-    expect(context).not.toContain("Unrelated topic history");
-    expect(context).not.toContain("Run code:");
-    expect((await reopened.messages(orchestrator)).messages).toHaveLength(3);
-    const archived = new Database(oldPath, { readonly: true });
-    try {
-      expect(
-        archived.query("SELECT text FROM line WHERE level = 0").get()
-      ).toEqual({ text: "Unrelated topic history" });
-    } finally {
-      archived.close();
-    }
-  } finally {
-    await reopened?.closeAll();
-    await first.closeAll();
-    await rm(directory, { recursive: true, force: true });
-  }
-}, 10_000);
 
 test("a chat moves with its artifacts, its own files, and a note; into a private topic only by its starter, and the others lose it at once", async () => {
   const token = await golem.signIn("Alice", "alice@example.com");
@@ -1722,44 +1556,11 @@ test("the soul comes first in an agent's instructions, and the instructions hold
   expect(prompt).not.toContain("Answer concisely");
 });
 
-test("the orchestrator compacts into a view of its memory, and its agent zooms into a message", async () => {
-  golem.faux.appendResponses(Array.from({ length: 40 }, () => agent));
-  const home = await golem.app.workspaces.create(alice, "Remembering");
-  const orchestrator = await golem.app.chats.orchestrator(home.id, alice);
-  const said = async (text: string, messages: number) => {
-    await golem.app.chats.send(orchestrator.id, alice, text);
-    return until(
-      () => golem.app.chats.messages(orchestrator),
-      (state) => !state.running && state.messages.length === messages
-    );
-  };
-  await said("The wifi password is on the fridge", 2);
-  await said("Bring the tent", 4);
-  await said("Call grandma on Sunday", 6);
-  // About 62k tokens: the chat compacts after this turn, and the next request reads the memory.
-  await said(`Here is the manual: ${"word ".repeat(50_000)}`, 8);
-  const zoomed = await said("Zoom 0", 10);
-  const view = memoryViews.findLast((memory) => memory.includes("5+1|"));
-  expect(view).toMatch(
-    /0\+1\|\d{4}-\d\d-\d\d \d\d:\d\d UTC Alice: The wifi password is on the fridge\n1\+1\|\d{4}-\d\d-\d\d \d\d:\d\d UTC Golem: Ok.\n2\+1\|\d{4}-\d\d-\d\d \d\d:\d\d UTC Alice: Bring the tent/
-  );
-  expect(view).toMatch(/5\+1\|\d{4}-\d\d-\d\d \d\d:\d\d UTC Golem: Ok\./);
-  expect(view).not.toContain("Here is the manual");
-  // The transcript keeps the messages that the compaction took out of the model's context.
-  expect(zoomed.messages[0]!.text).toBe("The wifi password is on the fridge");
-  expect(zoomed.messages.at(-1)!.text).toBe("Done.");
-  expect(toolResults).toContainEqual(
-    expect.stringMatching(
-      /^Message 0, \d{4}-\d\d-\d\d \d\d:\d\d UTC:\n\d{4}-\d\d-\d\d \d\d:\d\d UTC Alice: The wifi password is on the fridge$/
-    )
-  );
-});
-
 test("the orchestrator compacts after its turn without notifying about the same answer again", async () => {
   golem.faux.appendResponses(Array.from({ length: 20 }, () => agent));
   const home = await golem.app.workspaces.create(alice, "Compacting");
   const orchestrator = await golem.app.chats.orchestrator(home.id, alice);
-  const views = memoryViews.length;
+  const summaries = compactionSummaries.length;
   for (const [index, text] of [
     "Buy milk",
     "Buy bread",
@@ -1773,14 +1574,16 @@ test("the orchestrator compacts after its turn without notifying about the same 
       (state) => !state.running && state.messages.length === (index + 1) * 2
     );
   }
-  // The compaction waits for the memory to catch up, then runs; the next request reads its view.
+  // The compaction runs after the turn; the next request reads its summary.
   await Bun.sleep(3000);
   await golem.app.chats.send(orchestrator.id, alice, "Buy butter");
-  await until(
+  const { messages } = await until(
     () => golem.app.chats.messages(orchestrator),
     (state) => !state.running && state.messages.length === 10
   );
-  expect(memoryViews.length).toBeGreaterThan(views);
+  expect(compactionSummaries.length).toBeGreaterThan(summaries);
+  // The transcript keeps the messages that the compaction took out of the model's context.
+  expect(messages[0]!.text).toBe("Buy milk");
   await Bun.sleep(100);
   expect(
     golem.app.notifications.inbox(home.id, alice).notifications

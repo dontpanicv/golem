@@ -1,5 +1,11 @@
 import { Database } from "bun:sqlite";
-import type { Summarizer } from "./memory.ts";
+
+/** One answer of a model to a system prompt and a text. */
+export type Summarizer = (
+  systemPrompt: string,
+  text: string,
+  signal: AbortSignal
+) => Promise<string>;
 
 /** The longest brief, in bytes of UTF-8: about 1500 tokens, which every chat of the topic reads. */
 const BRIEF_BYTES = 6000;

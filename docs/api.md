@@ -208,7 +208,7 @@ type Llm = {
 	error: string | null; // the last login error
 };
 type UsageTotals = { input: number; output: number; cacheRead: number; cacheWrite: number; cost: number }; // tokens; input leaves out cacheRead, the tokens read from the prompt cache; cost in US dollars at the model's list price, which a ChatGPT login does not pay
-type UsageSource = "chat" | "orchestrator" | "routine" | "reminder" | "intake" | "background"; // intake: what Golem reads in watched accounts; background: briefs, memory, names, emojis, and what Golem learns
+type UsageSource = "chat" | "orchestrator" | "routine" | "reminder" | "intake" | "background"; // intake: what Golem reads in watched accounts; background: briefs, names, emojis, and what Golem learns
 type Usage = {
 	days: (UsageTotals & { day: string })[]; // "YYYY-MM-DD" in UTC, oldest first; a day without use is left out
 	total: UsageTotals;
@@ -335,12 +335,10 @@ topic is never one.
 Each member has an orchestrator of their own in the workspace, their personal assistant: one chat that never ends,
 which the workspace opens on, and whose agent gives work to the chats of the topics. Only its person reads and
 writes it: for anyone else, its routes answer `404`, and search, recall, routines, and other agents leave it out. It is
-in the first topic, but no `Topic.chats` list shows it, and it cannot be settled. Its memory keeps only its own
-conversation, including the complete text and source link of each result that a worker sends back, even if Golem
-answers `QUIET`. Worker reasoning,
-tool calls, and other topic conversations stay out. `zoom` opens the original conversation messages and returned
-results; `read_chat` and `recall` find other chat history when needed. On startup, the orchestrator restores its
-context from this memory. The transcript keeps all original messages. See `src/chats/memory.ts`. The workspace's one
+in the first topic, but no `Topic.chats` list shows it, and it cannot be settled. When its context gets long after a
+turn, it compacts into one summary that keeps open requests, decisions, and the chat link of each subject; worker
+reasoning, tool calls, and other topic conversations stay in their chats. `read_chat` and `recall` find older
+history. The transcript keeps all original messages. The workspace's one
 orchestrator from before each member had one belongs to the person who made the workspace.
 
 | Request | Body | Response |

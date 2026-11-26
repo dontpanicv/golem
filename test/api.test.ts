@@ -1,7 +1,4 @@
-import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import {
   fauxAssistantMessage,
@@ -817,7 +814,7 @@ test("only an owner renames the workspace, and nobody makes or deletes one", asy
   expect(golem.app.workspaces.ids()).toHaveLength(before);
 });
 
-test("a private topic and its search results are private, and neither orchestrator copies its messages", async () => {
+test("a private topic and its search results are private", async () => {
   golem.faux.setResponses([
     fauxAssistantMessage("Noted."),
     fauxAssistantMessage("Noted."),
@@ -828,11 +825,6 @@ test("a private topic and its search results are private, and neither orchestrat
     token: alice,
     body: { email: "bob@example.com" },
   });
-  const orchestrators = await Promise.all(
-    [alice, bob].map(async (token) =>
-      body(await golem.call(`${base}/orchestrator`, { token }))
-    )
-  );
   const topic = await body(
     await golem.call(`${base}/topics`, {
       token: alice,
@@ -888,44 +880,6 @@ test("a private topic and its search results are private, and neither orchestrat
     ).results.map((result: { chatId: string }) => result.chatId);
   expect(await found(alice)).toContain(chat.id);
   expect(await found(bob)).toEqual([]);
-
-  const linesOf = (orchestratorId: string) => {
-    const path = join(
-      golem.dataDirectory,
-      "workspaces",
-      workspaceId,
-      "chats",
-      orchestratorId,
-      "memory.sqlite"
-    );
-    if (!existsSync(path)) {
-      return [];
-    }
-    const memory = new Database(path);
-    const rows = memory
-      .query("SELECT chat_id AS chatId FROM line WHERE level = 0")
-      .all() as { chatId: string }[];
-    memory.close();
-    return rows.map((row) => row.chatId);
-  };
-  await until(
-    async () =>
-      orchestrators.every((orchestrator) =>
-        existsSync(
-          join(
-            golem.dataDirectory,
-            "workspaces",
-            workspaceId,
-            "chats",
-            orchestrator.id,
-            "memory.sqlite"
-          )
-        )
-      ),
-    Boolean
-  );
-  expect(linesOf(orchestrators[0].id)).not.toContain(chat.id);
-  expect(linesOf(orchestrators[1].id)).not.toContain(chat.id);
 });
 
 test("in a topic every member sees, a turn finds the private chats of the person it answers, and only theirs", async () => {

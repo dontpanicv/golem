@@ -19,13 +19,8 @@ data/
 │   └── <workspace-id>/              The folder of Golem's one workspace, the family's.
 │       ├── session.sqlite           The agents: one Pi Durable session, with one conversation per chat
 │       │                            (transcript, runs, tasks).
-│       ├── memory.sqlite            The brief of each topic, every version; what Golem learned about each
-│       │                            person and each topic; and the workspace's one memory from before each
-│       │                            member had an orchestrator.
-│       ├── chats/
-│       │   └── <chat-id>/
-│       │       └── memory.sqlite   The orchestrator's own conversation and returned worker results,
-│       │                            merged in pairs into a tree of summaries.
+│       ├── memory.sqlite            The brief of each topic, every version; and what Golem learned about
+│       │                            each person and each topic.
 │       ├── topics/
 │       │   └── <topic-id>/
 │       │       ├── files/           Files uploaded to the topic or attached to messages in its chats.
@@ -75,8 +70,8 @@ data/
   each source is embedded once; a search leaves out the sources the person may not see before it ranks.
 - **Folders are named by id, not by name.** Renaming a workspace, topic, or chat changes a row, never a path.
   A topic's folder holds only its files; a chat's topic is a column in `golem.sqlite`, and so is an artifact's.
-- **Canonical and derived data are separate.** `golem.sqlite`, `session.sqlite`, `memory.sqlite`, the chat memories, `notes/`,
-  `files/`, `raw/`, and `tables/` are the record; the memories come from `session.sqlite`, but only model calls can write them
+- **Canonical and derived data are separate.** `golem.sqlite`, `session.sqlite`, `memory.sqlite`, `notes/`,
+  `files/`, `raw/`, and `tables/` are the record; the briefs come from `session.sqlite`, but only model calls can write them
   again. `index.sqlite`, `models/`, and `logs/` can be deleted; Golem rebuilds or
   downloads them.
 - **Immutable things get time-ordered names.** Captures, topic files, and Parquet parts are named with UUIDv7,
@@ -96,17 +91,13 @@ data/
 | A chat's conversation and agent state | `session.sqlite`, the conversation named in `chat.conversation_id` | Pi Durable |
 | A routine run's fixed definition and initial store, and its script result | `golem.sqlite`, `routine_run.input` and `routine_run.result`; retained after completion | JSON |
 | What Golem learned: facts about each person and how-tos of each topic, which the reviews of quiet chats write and people correct | `memory.sqlite`, the tables `learned`, `learned_read`, and `learned_since` | SQLite |
-| The topic briefs: summaries of the messages of a topic's chats, which the model wrote | `memory.sqlite` | SQLite; old orchestrator memory tables are kept but no longer read |
-| The memory of each member's orchestrator: its own conversation and returned worker results | `chats/<chat-id>/memory.sqlite` | SQLite |
+| The topic briefs: summaries of the messages of a topic's chats, which the model wrote | `memory.sqlite` | SQLite |
 | Files uploaded to a topic or attached to messages in its chats | `topics/<id>/files/` | the file as uploaded |
 | Artifacts: pages and small apps agents make, which belong to a topic, or the orchestrator's to the workspace | `golem.sqlite` | HTML, and the records their visitors keep |
 | Knowledge: people, places, decisions, how-tos | `notes/` | markdown + YAML frontmatter (`type`, `title`, dates, links) |
 | Uploaded documents, and the files of the orchestrator, which belongs to no topic | `files/` | the file as uploaded |
 | Mail, chats, transcripts, API responses | `raw/<source>/…` | as received (JSON, `.eml`, text) |
 | Finances, metrics, any history of numbers | `tables/<dataset>/…` | Parquet, one part per import run |
-
-The old orchestrator memory tables in `memory.sqlite` and the databases in `memories/` stay on disk, but Golem does
-not read them. Each current memory is built from its orchestrator's complete saved transcript, including past worker results.
 
 `intake_delivery.notification` is a nullable, validated proposal with a reason, source id, and exact quote. Null means
 the chat update is silent, including rows made by the prior version. The additive migration keeps those rows and

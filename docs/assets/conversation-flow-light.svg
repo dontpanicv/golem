@@ -664,8 +664,8 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
           <text x="100" y="279" class="t-muted" font-size="7" text-anchor="middle">web · iPhone · Watch</text>
         </g>
 
-        <g id="node-golem" data-node-id="golem" data-node-label="Golem" tabindex="0" role="button" aria-label="Focus Golem, own endless chat, 02 / Agents" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="own endless chat" data-node-tag="memory tree" data-node-context="02 / Agents">
-          <title>Golem · own endless chat · 02 / Agents · memory tree</title>
+        <g id="node-golem" data-node-id="golem" data-node-label="Golem" tabindex="0" role="button" aria-label="Focus Golem, own endless chat, 02 / Agents" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="own endless chat" data-node-tag="compaction" data-node-context="02 / Agents">
+          <title>Golem · own endless chat · 02 / Agents · compaction</title>
           <rect x="259" y="128" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="259" y="128" width="112" height="58" rx="6" class="c-frontend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(265 134) scale(0.6875)">
@@ -676,7 +676,7 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
           </g>
           <text data-node-label="" x="314" y="149" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">Golem</text>
           <text x="315" y="165" class="t-muted" font-size="7" text-anchor="middle">own endless chat</text>
-        <text x="315" y="175" class="t-frontend" font-size="7" text-anchor="middle">memory tree</text>
+        <text x="315" y="175" class="t-frontend" font-size="7" text-anchor="middle">compaction</text>
         </g>
 
         <g id="node-chats" data-node-id="chats" data-node-label="Topic chats" tabindex="0" role="button" aria-label="Focus Topic chats, one per topic, 02 / Agents" aria-pressed="false" data-node-kind="backend" data-node-sublabel="one per topic" data-node-tag="Pi Durable" data-node-context="02 / Agents">

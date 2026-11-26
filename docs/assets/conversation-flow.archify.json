@@ -40,7 +40,7 @@
       "type": "frontend",
       "label": "Golem",
       "sublabel": "own endless chat",
-      "tag": "memory tree",
+      "tag": "compaction",
       "stage": 1,
       "row": 0,
       "sources": [
@@ -49,11 +49,6 @@
           "line": 240,
           "end_line": 242,
           "label": "ORCHESTRATOR"
-        },
-        {
-          "path": "src/chats/memory.ts",
-          "line": 45,
-          "label": "zoom"
         }
       ]
     },
@@ -291,7 +286,7 @@
       "items": [
         "Each person has one chat that never ends",
         "It answers simple things and hands the rest to a topic chat",
-        "A memory tree of 512-byte summaries; zoom opens older messages"
+        "A long history folds into one summary that keeps the chat of each subject"
       ]
     },
     {

@@ -54,9 +54,9 @@ SQLite and Markdown.
   answers simple things itself and gives other work to the chat of the right topic, or starts one. The answer
   comes back to your Golem chat. A message passes between chats at most twice, so agents cannot talk to each other
   without end.
-- **The endless chat does not get slow.** A memory tree of short summaries covers your conversation and the results
-  that workers send back. Their internal work stays in their chats. Old messages fold into the tree, and the agent
-  opens a summary again with `zoom` when it needs the details.
+- **The endless chat does not get slow.** When the conversation gets long, the older part folds into one summary
+  that keeps open requests, decisions, and the chat of each subject. Workers' internal work stays in their chats.
+  The agent finds older details with `read_chat` and `recall`.
 - **The topic brief.** When a chat is quiet for 10 minutes, or settled, a background model writes the topic's
   brief again: its purpose, what is happening now, the decisions, the open questions, and what each person wants.
   Every chat of the topic starts from it.
@@ -596,8 +596,7 @@ bun run lint:ios   # SwiftLint (`brew install swiftlint`)
 Golem stands on the work of these projects and people:
 
 - **Agents:** [Pi](https://github.com/earendil-works/pi) by Earendil (Pi Durable, Pi Codemode, Pi AI, and Chord);
-  the `hands` daemon of [Mycroft](https://github.com/dontpanicv/mycroft); the memory tree follows
-  [UniiChat](https://github.com/VictorTaelin/UniiChat); the search ranking follows
+  the `hands` daemon of [Mycroft](https://github.com/dontpanicv/mycroft); the search ranking follows
   [DigUp](https://github.com/ARahim3/DigUp); web search follows [pi-web-access](https://github.com/nicobailon/pi-web-access);
   [destructive_command_guard](https://github.com/Dicklesworthstone/destructive_command_guard);
   [agent-browser](https://github.com/vercel-labs/agent-browser); the

@@ -2,8 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BriefMessage, Briefs } from "./brief.ts";
-import type { Summarizer } from "./memory.ts";
+import { type BriefMessage, Briefs, type Summarizer } from "./brief.ts";
 
 const directory = await mkdtemp(join(tmpdir(), "golem-brief-"));
 afterAll(() => rm(directory, { recursive: true, force: true }));
