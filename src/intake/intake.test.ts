@@ -3011,3 +3011,67 @@ test("a check made from an older version of a message still follows its conversa
     "Substantive response to balcony claim",
   ]);
 });
+
+test("new messages of a busy conversation can reach the chat of its check", async () => {
+  let claimId = "";
+  const run = await setup({
+    decide: (input) => {
+      const request = input.evidence.find((each) => each.fromOwner);
+      return [
+        {
+          ...chatUpdate(input),
+          chatId: input.checks[0]?.chatId ?? claimId,
+          evidence: [input.evidence[0]!.id],
+          checks:
+            input.checks.length || !request
+              ? []
+              : [
+                  {
+                    id: null,
+                    text: "Substantive response to balcony claim",
+                    evidence: request.id,
+                    quote: request.text,
+                    at: null,
+                    afterDays: 30,
+                  },
+                ],
+        },
+      ];
+    },
+  });
+  claimId = (
+    await app.app.chats.startAgentChat(
+      run.workspaceId,
+      app.app.workspaces.createTopic(run.workspaceId, run.owner, "claims", true)
+        .id,
+      "Claim"
+    )
+  ).id;
+  // The first message links the claim chat, so the check is made there.
+  run.items([
+    {
+      ...item(
+        "request",
+        "Please respond to the claim within 30 days.",
+        true,
+        START
+      ),
+      url: `chat://${claimId}`,
+    },
+  ]);
+  await intake.tick(START + 1000);
+  expect(intake.openChecks(run.workspaceId, run.owner)[0]!.chatId).toBe(
+    claimId
+  );
+  // More than the 24 newest rows of the conversation, so its first, filed message is not among them.
+  run.items(
+    Array.from({ length: 30 }, (_, index) => ({
+      ...item(`later-${index}`, `Status note ${index}.`, false, START + HOUR),
+      chat: "conversation-request",
+    }))
+  );
+  await intake.tick(START + HOUR);
+  const last = run.snapshots.at(-1)!;
+  expect(last.checks.map((check) => check.chatId)).toEqual([claimId]);
+  expect(last.chats.map((chat) => chat.id)).toContain(claimId);
+});

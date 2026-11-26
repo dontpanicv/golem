@@ -666,7 +666,13 @@ export class Intake {
   ): Promise<void> {
     const trace = rows.map((row) => row.id).join(":");
     const fresh = this.recall.evidence(rows);
-    const context = await this.recall.context(workspaceId, owner, fresh, []);
+    // A check's chat is a valid destination, so it must be a candidate; else the model names it and the batch fails.
+    const context = await this.recall.context(
+      workspaceId,
+      owner,
+      fresh,
+      this.recall.relevantChecks(workspaceId, owner, fresh, [])
+    );
     const checks = this.recall.relevantChecks(
       workspaceId,
       owner,
