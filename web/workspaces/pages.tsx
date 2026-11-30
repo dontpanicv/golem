@@ -84,7 +84,7 @@ export function WorkspaceHome() {
 
 const orchestratorRoute = getRouteApi("/signed-in/w/$workspaceId/orchestrator");
 
-/** The orchestrator's chat; a search result opens one of the workspace's own artifacts here. */
+/** The orchestrator's chat; a search result opens one of its artifacts here. */
 export function OrchestratorPage() {
   const { workspaceId } = orchestratorRoute.useParams();
   const search = orchestratorRoute.useSearch();

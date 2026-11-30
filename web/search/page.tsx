@@ -212,7 +212,7 @@ function ResultRow({
   );
   const target = resultTarget(result);
   if (target.kind === "artifact") {
-    // An artifact opens in its topic, or in the orchestrator when it is the workspace's own.
+    // An artifact opens in its topic, or in the orchestrator when the orchestrator made it.
     return target.topicId ? (
       <Link
         className="search-row list-row"
@@ -271,7 +271,9 @@ export function resultTarget(
       topicId: result.topicId,
     };
   }
-  const file = /^(?:topics\/[^/]+\/)?files\/([0-9a-f-]{36})-/.exec(result.uri);
+  const file = /^(?:topics|people)\/[^/]+\/files\/([0-9a-f-]{36})-/.exec(
+    result.uri
+  );
   if (file) {
     return { kind: "file", id: file[1]! };
   }

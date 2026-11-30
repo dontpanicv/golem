@@ -253,7 +253,7 @@ function messageForm(fields: {
   return form;
 }
 
-/** A topic, or the workspace's own files and artifacts for a null `topicId`, which the orchestrator keeps. */
+/** A topic, or the person's own files and artifacts for a null `topicId`, which their orchestrator keeps. */
 export interface Place {
   readonly workspaceId: string;
   readonly topicId: string | null;

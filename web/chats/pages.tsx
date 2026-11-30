@@ -115,7 +115,7 @@ function Chat({
         .from({ message: messagesOf(chatId) })
         .orderBy(({ message }) => message.time),
   });
-  // The orchestrator belongs to the workspace, not to its topic: its files and artifacts are the workspace's own.
+  // The orchestrator belongs to its person, not to its topic: its files and artifacts are the person's own.
   const place: Place = {
     workspaceId,
     topicId: isOrchestrator ? null : chat.topicId,

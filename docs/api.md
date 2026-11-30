@@ -144,7 +144,7 @@ type Routine = {
 };
 type Artifact = {
 	id: string; // four words, such as "amber-fox-lake-moss" (older ones have two); a name is never given out again
-	topicId: string | null; // the topic it belongs to; null: the workspace's own, which the orchestrator makes
+	topicId: string | null; // the topic it belongs to; null: the person's own, which their orchestrator makes
 	chatId: string; // the chat that made it
 	title: string;
 	visibility: "public" | "members"; // public: anyone with the link; members: signed-in members only
@@ -315,16 +315,16 @@ Every delete is soft: Golem keeps what was deleted, hidden, and no route, page, 
 | `GET /api/v1/workspaces/:workspaceId/topics/:topicId/brief` | | `{ brief: Brief \| null }`: what the topic is for, where it is now, its decisions, its open questions, and what each person wants; `null` before the first |
 | `GET /api/v1/workspaces/:workspaceId/topics/:topicId/files` | | `{ files: SavedFile[] }`, oldest first |
 | `POST /api/v1/workspaces/:workspaceId/topics/:topicId/files` | multipart `files` | `{ files: SavedFile[] }`: all files of the topic |
-| `GET /api/v1/workspaces/:workspaceId/files` | | `{ files: SavedFile[] }`: the workspace's own files, which the orchestrator keeps, oldest first |
-| `POST /api/v1/workspaces/:workspaceId/files` | multipart `files` | `{ files: SavedFile[] }`: all of the workspace's own files |
+| `GET /api/v1/workspaces/:workspaceId/files` | | `{ files: SavedFile[] }`: the person's own files, which their orchestrator keeps, oldest first |
+| `POST /api/v1/workspaces/:workspaceId/files` | multipart `files` | `{ files: SavedFile[] }`: all of the person's own files |
 | `GET /api/v1/workspaces/:workspaceId/files/:fileId` | | Any file of the workspace, in a topic or its own. Pictures, PDFs, plain text, audio, and video are `inline`; other kinds are `attachment` and `application/octet-stream`. |
 | `GET /api/v1/workspaces/:workspaceId/files/:fileId/picture` | | A JPEG of a picture file, also HEIC, at most 1024 pixels long, for its thumbnail in a message. `404` for another kind of file. |
 | `DELETE /api/v1/workspaces/:workspaceId/files/:fileId` | | `{ files: SavedFile[] }`: the files left where it was. Messages keep the name of a deleted file. |
 
 Files belong to a topic: every chat of the topic sees them, also after a chat is settled. The orchestrator
-belongs to no topic, so its files are the workspace's own. To attach files to a new chat or a message, send the
+belongs to no topic, so its files are its person's own, and no other member reads them. To attach files to a new chat or a message, send the
 same fields as a `multipart/form-data` form with one `files` part per file instead of JSON; the files go to the
-chat's topic, or the workspace for the orchestrator. A message then needs text, files, or both; a chat without
+chat's topic, or to the person's own files for the orchestrator. A message then needs text, files, or both; a chat without
 text takes the name of its first file. A message's `FileRef` opens at `/api/v1/workspaces/:workspaceId/files/:fileId`.
 The agents see each attached file by name and id; `list_files` lists the files of their topic, and `read_file` reads
 any file of the workspace by its id. `save_file` with `replaces` saves a new version of a file of their topic, which
@@ -415,7 +415,7 @@ category `approval` and an `approvalId`: Deny and Allow answer it once. A remind
 | Request | Body | Response |
 | --- | --- | --- |
 | `GET /api/v1/workspaces/:workspaceId/topics/:topicId/artifacts` | | `{ artifacts: Artifact[] }`, newest first, from every chat of the topic |
-| `GET /api/v1/workspaces/:workspaceId/artifacts` | | `{ artifacts: Artifact[] }`: the workspace's own, which the orchestrator makes, newest first |
+| `GET /api/v1/workspaces/:workspaceId/artifacts` | | `{ artifacts: Artifact[] }`: the person's own, which their orchestrator makes, newest first |
 | `GET /api/v1/artifacts/:artifactId` | | `{ artifact: Artifact, records: ArtifactRecord[], content: string }` |
 | `PUT /api/v1/artifacts/:artifactId` | `{ visibility }` | `Artifact` |
 | `DELETE /api/v1/artifacts/:artifactId` | | `204`; its data goes with it |

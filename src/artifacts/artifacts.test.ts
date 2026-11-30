@@ -465,7 +465,7 @@ test("an artifact belongs to its topic: other chats see it after its chat is set
   ).toEqual(["general"]);
 });
 
-test("the orchestrator's artifacts belong to the workspace, and an agent puts one in a topic it names", async () => {
+test("the orchestrator's artifacts belong to its person alone, and an agent puts one in a topic it names", async () => {
   const { artifacts, chats } = golem.app;
   const orchestrator = await chats.orchestrator(chat.workspaceId, alice);
   await useTool(
@@ -480,6 +480,13 @@ test("the orchestrator's artifacts belong to the workspace, and an agent puts on
     chatId: orchestrator.id,
   });
   expect(toolResults.at(-1)).toContain("Made the artifact.");
+  const bob = await userOf("Bob", "bob@example.com");
+  await golem.app.workspaces.addMember(chat.workspaceId, alice, bob.email);
+  expect(artifacts.inPlace(chat.workspaceId, null, bob)).toEqual([]);
+  expect(() => artifacts.get(chores!.id, bob)).toThrow("Not found");
+  expect(
+    artifacts.inWorkspace(chat.workspaceId, bob.id).map(({ id }) => id)
+  ).not.toContain(chores!.id);
 
   const named = await useTool(
     "artifacts_create",

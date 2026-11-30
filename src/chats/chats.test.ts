@@ -764,7 +764,7 @@ test("files attach to a new chat, a message, and the topic; every chat of the to
   ).toEqual(["shopping.txt", "beach.png"]);
 });
 
-test("the orchestrator keeps its files in the workspace, and an agent of any topic reads a file by its id", async () => {
+test("the orchestrator keeps its files for its person alone, and an agent of their turn reads a file by its id", async () => {
   const home = await golem.app.workspaces.create(alice, "Budget");
   const general = golem.app.workspaces.topics(home.id, alice)[0]!;
   const orchestrator = await golem.app.chats.orchestrator(home.id, alice);
@@ -782,9 +782,16 @@ test("the orchestrator keeps its files in the workspace, and an agent of any top
   ).toEqual([]);
   expect(
     await Bun.file(
-      `${golem.app.config.dataDirectory}/workspaces/${home.id}/files/${budget!.id}-budget.txt`
+      `${golem.app.config.dataDirectory}/workspaces/${home.id}/people/${alice.id}/files/${budget!.id}-budget.txt`
     ).text()
   ).toBe("Rent 900");
+  await golem.app.workspaces.addMember(home.id, alice, bob.email);
+  expect(
+    await golem.app.chats.files(golem.app.chats.place(home.id, null, bob))
+  ).toEqual([]);
+  expect(golem.app.chats.file(home.id, bob, budget!.id)).rejects.toThrow(
+    "Not found"
+  );
 
   const reader = await golem.app.chats.create(
     home.id,

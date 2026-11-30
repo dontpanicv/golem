@@ -7,7 +7,7 @@ import { queryClient } from "../app/query.ts";
 import type { Artifact, ArtifactRecord } from "../app/types.ts";
 
 /**
- * The artifacts of a place, `<workspace id>/<topic id>`, or `<workspace id>/` for the workspace's own. Changing who
+ * The artifacts of a place, `<workspace id>/<topic id>`, or `<workspace id>/` for the person's own. Changing who
  * sees one, or deleting it, shows at once.
  */
 export const artifactsOf = keyed((key: string) => {

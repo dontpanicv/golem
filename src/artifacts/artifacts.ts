@@ -259,14 +259,28 @@ export class Artifacts {
     return this.artifact(this.row(id)!);
   }
 
-  /** The artifacts of a workspace that `realm` sees, newest first: the workspace's own and those of its topics. */
+  /** The artifacts of a workspace that `realm` sees, newest first: those of its topics and of its orchestrator. */
   inWorkspace(workspaceId: string, realm: Realm): Artifact[] {
+    return this.allInWorkspace(workspaceId).filter(
+      this.seenBy(workspaceId, realm)
+    );
+  }
+
+  /** Whether `realm` sees an artifact: its topic, or the chat of an orchestrator's artifact, which has no topic. */
+  private seenBy(
+    workspaceId: string,
+    realm: Realm
+  ): (artifact: Pick<Artifact, "topicId" | "chatId">) => boolean {
     const topics = new Set(
       this.workspaces.topicsIn(workspaceId, realm).map((topic) => topic.id)
     );
-    return this.allInWorkspace(workspaceId).filter(
-      (artifact) => artifact.topicId === null || topics.has(artifact.topicId)
+    const chats = new Set(
+      this.workspaces.chatsIn(workspaceId, realm).map((chat) => chat.id)
     );
+    return (artifact) =>
+      artifact.topicId === null
+        ? chats.has(artifact.chatId)
+        : topics.has(artifact.topicId);
   }
 
   /** Every live artifact of a workspace, private topics' too, newest first, for background work such as search. */
@@ -300,8 +314,8 @@ export class Artifacts {
   }
 
   /**
-   * The artifacts of a topic of the person's workspace from every chat, settled or not, or the workspace's own for
-   * a null `topicId`; newest first.
+   * The artifacts of a topic of the person's workspace from every chat, settled or not, or those of the person's
+   * orchestrator for a null `topicId`; newest first.
    */
   inPlace(workspaceId: string, topicId: string | null, user: User): Artifact[] {
     if (topicId === null) {
@@ -315,7 +329,9 @@ export class Artifacts {
           `SELECT ${ARTIFACT_COLUMNS} FROM artifact WHERE workspace_id = ? AND topic_id IS ? AND deleted_at IS NULL ORDER BY created_at DESC`
         )
         .all(workspaceId, topicId) as ArtifactRow[]
-    ).map((row) => this.artifact(row));
+    )
+      .filter(this.seenBy(workspaceId, user.id))
+      .map((row) => this.artifact(row));
   }
 
   /** An artifact of the person's workspace in a place they see, to manage it. */
@@ -328,11 +344,14 @@ export class Artifacts {
     return this.artifact(row);
   }
 
-  /** Not found unless the person is a member and sees the artifact's topic, which a private topic's owner alone does. */
+  /**
+   * Not found unless the person is a member and sees the artifact's topic, which a private topic's owner alone does,
+   * or made it with their orchestrator.
+   */
   private requireSeen(row: ArtifactRow, user: User): void {
     this.workspaces.requireMember(row.workspaceId, user);
-    if (row.topicId !== null) {
-      this.workspaces.topic(row.workspaceId, row.topicId, user);
+    if (!this.seenBy(row.workspaceId, user.id)(row)) {
+      throw notFound();
     }
   }
 
@@ -645,7 +664,7 @@ export class Artifacts {
   }
 
   /**
-   * A live artifact: not deleted, and not in a deleted topic or workspace. The workspace's own artifacts have no
+   * A live artifact: not deleted, and not in a deleted topic or workspace. An orchestrator's artifacts have no
    * topic; a live workspace keeps one topic at least, and a deleted one has none.
    */
   private row(id: string): ArtifactRow | null {

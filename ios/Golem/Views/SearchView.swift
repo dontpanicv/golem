@@ -126,9 +126,9 @@ struct SearchView: View {
         result.kind == "artifact" || result.kind == "chat" || savedFile(result) != nil
     }
 
-    /// A file Golem saved: `topics/<topic>/files/<uuidv7>-<name>`, or `files/<uuidv7>-<name>` of the workspace.
+    /// A file Golem saved: `topics/<topic>/files/<uuidv7>-<name>`, or `people/<person>/files/<uuidv7>-<name>`.
     private func savedFile(_ result: SearchResult) -> FileRef? {
-        guard let match = result.uri.firstMatch(of: /^(?:topics\/[^\/]+\/)?files\/([0-9a-f-]{36})-(.+)$/) else {
+        guard let match = result.uri.firstMatch(of: /^(?:topics|people)\/[^\/]+\/files\/([0-9a-f-]{36})-(.+)$/) else {
             return nil
         }
         return FileRef(id: String(match.1), name: String(match.2))

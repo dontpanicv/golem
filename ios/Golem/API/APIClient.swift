@@ -166,7 +166,7 @@ final class APIClient {
 
     // MARK: Files
 
-    /// The files of a topic, or the workspace's own for a nil `topicID`.
+    /// The files of a topic, or the person's own for a nil `topicID`.
     func files(workspaceID: String, topicID: String?) async throws -> [SavedFile] {
         (try await get(filesPath(workspaceID, topicID)) as SavedFiles).files
     }

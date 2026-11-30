@@ -169,9 +169,9 @@ suspend fun <T> quietly(read: suspend () -> T): T? = try {
     null
 }
 
-private val SAVED_FILE = Regex("^(?:topics/[^/]+/)?files/([0-9a-f-]{36})-(.+)$")
+private val SAVED_FILE = Regex("^(?:topics|people)/[^/]+/files/([0-9a-f-]{36})-(.+)$")
 
-/** A file Golem saved: `topics/<topic>/files/<uuidv7>-<name>`, or `files/<uuidv7>-<name>` of the workspace. */
+/** A file Golem saved: `topics/<topic>/files/<uuidv7>-<name>`, or `people/<person>/files/<uuidv7>-<name>`. */
 fun savedFile(uri: String): FileRef? = SAVED_FILE.find(uri)?.let { FileRef(it.groupValues[1], it.groupValues[2]) }
 
 /** A result: the icon of its kind, its title, its snippet, and where and when. */

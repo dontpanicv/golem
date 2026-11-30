@@ -27,8 +27,10 @@ data/
 │       │       │   └── <uuidv7>-<name>.<ext>
 │       │       └── deleted/         Files deleted from the topic and old versions, kept as they were.
 │       ├── notes/                   Knowledge as markdown with YAML frontmatter; an Obsidian vault.
-│       ├── files/                   Documents people upload to the workspace, and the orchestrator's files.
-│       ├── deleted/                 Files deleted from `files/` and old versions, kept as they were.
+│       ├── people/
+│       │   └── <person-id>/
+│       │       ├── files/           The person's own files, which their orchestrator keeps; theirs alone.
+│       │       └── deleted/         Files deleted from `files/` and old versions, kept as they were.
 │       ├── raw/                     Captures from integrations, exactly as received, never edited.
 │       │   └── <source>/<yyyy>/<mm>/<uuidv7>.<ext>
 │       ├── tables/                  Structured history as Parquet, append-only, read with DuckDB.
@@ -63,7 +65,8 @@ data/
   with a note of the move.
 - **One workspace, with private topics.** Every byte of the family's data is under `data/workspaces/<workspace-id>/`.
   A private topic (`topic.owner_id`) belongs to one member: its chats, files, artifacts, and routines are theirs
-  alone. An orchestrator remembers only its own conversation and the results sent to it. Every read names whose view
+  alone. An orchestrator remembers only its own conversation and the results sent to it; its files and artifacts are
+  its person's alone. Every read names whose view
   it serves (`Realm` in `src/workspaces/workspaces.ts`), and only background work that acts for no person reads all of it.
 - **Search is one index, filtered per person.** "Search everything" means everything the person sees: the topics
   every member sees, their own private topics, and their own orchestrator. The workspace has one `index.sqlite`, so
@@ -71,7 +74,7 @@ data/
 - **Folders are named by id, not by name.** Renaming a workspace, topic, or chat changes a row, never a path.
   A topic's folder holds only its files; a chat's topic is a column in `golem.sqlite`, and so is an artifact's.
 - **Canonical and derived data are separate.** `golem.sqlite`, `session.sqlite`, `memory.sqlite`, `notes/`,
-  `files/`, `raw/`, and `tables/` are the record; the briefs come from `session.sqlite`, but only model calls can write them
+  `people/`, `topics/`, `raw/`, and `tables/` are the record; the briefs come from `session.sqlite`, but only model calls can write them
   again. `index.sqlite`, `models/`, and `logs/` can be deleted; Golem rebuilds or
   downloads them.
 - **Immutable things get time-ordered names.** Captures, topic files, and Parquet parts are named with UUIDv7,
@@ -93,9 +96,9 @@ data/
 | What Golem learned: facts about each person and how-tos of each topic, which the reviews of quiet chats write and people correct | `memory.sqlite`, the tables `learned`, `learned_read`, and `learned_since` | SQLite |
 | The topic briefs: summaries of the messages of a topic's chats, which the model wrote | `memory.sqlite` | SQLite |
 | Files uploaded to a topic or attached to messages in its chats | `topics/<id>/files/` | the file as uploaded |
-| Artifacts: pages and small apps agents make, which belong to a topic, or the orchestrator's to the workspace | `golem.sqlite` | HTML, and the records their visitors keep |
+| Artifacts: pages and small apps agents make, which belong to a topic, or the orchestrator's to its person | `golem.sqlite` | HTML, and the records their visitors keep |
 | Knowledge: people, places, decisions, how-tos | `notes/` | markdown + YAML frontmatter (`type`, `title`, dates, links) |
-| Uploaded documents, and the files of the orchestrator, which belongs to no topic | `files/` | the file as uploaded |
+| A person's own files, which their orchestrator keeps, as it belongs to no topic | `people/<person-id>/files/` | the file as uploaded |
 | Mail, chats, transcripts, API responses | `raw/<source>/…` | as received (JSON, `.eml`, text) |
 | Finances, metrics, any history of numbers | `tables/<dataset>/…` | Parquet, one part per import run |
 
@@ -122,8 +125,8 @@ that snapshots the file system. Keep `config/` in a password manager or another 
 The workspace's index is `data/workspaces/<workspace-id>/index.sqlite`. Search, the search page, and the agents'
 `recall` tool find only what their person, or their chat's realm, sees.
 
-- **What is indexed:** every chat's messages, every artifact's text, and every file in the workspace's `notes/`,
-  `files/`, `raw/`, and each topic's `files/`. Drop files into those folders; Golem notices within a second. Every file's path is searchable by
+- **What is indexed:** every chat's messages, every artifact's text, and every file in the workspace's `notes/`
+  and `raw/`, in each topic's `files/`, and in each person's `files/`. Drop files into those folders; Golem notices within a second. Every file's path is searchable by
   keywords, also when Golem cannot read the file. The same kinds as DigUp:
 
   | Kind | Formats | How |

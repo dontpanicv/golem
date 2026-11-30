@@ -70,7 +70,7 @@ enum Destination: Hashable, Identifiable {
     case topic(String)
     /// A topic with its composer focused, to start a chat.
     case newChat(String)
-    /// A topic with one of its artifacts open, or the orchestrator with one of the workspace's own for a nil topic.
+    /// A topic with one of its artifacts open, or the orchestrator with one of its own for a nil topic.
     case artifact(topic: String?, artifact: String)
     case topicDetails(String)
     case chat(String)

@@ -2,7 +2,7 @@ import Foundation
 
 /// The artifacts of the workspace and its topics, and the calls of their `golem` runtime.
 extension APIClient {
-    /// The artifacts of a topic, or the workspace's own for a nil `topicID`.
+    /// The artifacts of a topic, or the person's own for a nil `topicID`.
     func artifacts(workspaceID: String, topicID: String?) async throws -> [Artifact] {
         let place = topicID.map { "/topics/\($0)" } ?? ""
         return (try await get("/api/v1/workspaces/\(workspaceID)\(place)/artifacts") as ArtifactList).artifacts

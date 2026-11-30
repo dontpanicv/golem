@@ -2,7 +2,7 @@ import { api } from "../app/api.ts";
 import { json, type Route } from "../app/http.ts";
 
 /**
- * The artifacts of a topic, and the workspace's own, for the iOS app. Agents make and change them; people open them,
+ * The artifacts of a topic, and those of the person's orchestrator, for the iOS app. Agents make and change them; people open them,
  * change who sees them, and delete them or their data. The app runs an artifact's `content` in a web view whose
  * `golem` calls go to `rpc`.
  */

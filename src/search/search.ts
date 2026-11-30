@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Artifacts } from "../artifacts/artifacts.ts";
 import type { Chats } from "../chats/chats.ts";
@@ -24,9 +25,10 @@ import {
 /** Folders of a workspace that are indexed, and what their files are. Topic files are found per topic. */
 const FOLDERS: readonly { folder: string; kind: SearchKind }[] = [
   { folder: "notes", kind: "note" },
-  { folder: "files", kind: "file" },
   { folder: "raw", kind: "capture" },
 ];
+/** The folder of each person's own files, `people/<person>/files/`, which their orchestrator keeps. */
+const PEOPLE = "people";
 const SCAN_EVERY_MS = 60_000;
 
 export interface SearchResponse {
@@ -200,6 +202,9 @@ export class Indexer {
         (source) =>
           (kind === undefined || source.kind === kind) &&
           (source.topicId === null || topics.has(source.topicId)) &&
+          // A person's own files are theirs alone.
+          (!source.uri.startsWith(`${PEOPLE}/`) ||
+            (realm !== null && source.uri.startsWith(`${PEOPLE}/${realm}/`))) &&
           (source.kind !== "artifact" || artifacts.has(source.uri)) &&
           (source.kind !== "chat" || chats.has(source.uri))
       ),
@@ -235,6 +240,7 @@ export class Indexer {
   private watchFolders(workspaceId: string): void {
     for (const folder of [
       ...FOLDERS.map((indexed) => indexed.folder),
+      PEOPLE,
       "topics",
     ]) {
       const directory = join(this.workspaceDirectory(workspaceId), folder);
@@ -321,6 +327,15 @@ export class Indexer {
     }
     for (const { folder, kind } of FOLDERS) {
       await this.syncFolder(index, seen, root, folder, kind);
+    }
+    for (const person of await readdir(join(root, PEOPLE)).catch(() => [])) {
+      await this.syncFolder(
+        index,
+        seen,
+        root,
+        join(PEOPLE, person, "files"),
+        "file"
+      );
     }
     index.prune(seen);
     await this.embedWaiting(index);

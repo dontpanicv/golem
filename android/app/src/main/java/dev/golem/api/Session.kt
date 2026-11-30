@@ -25,7 +25,7 @@ sealed interface Destination {
     data class Topic(val id: String) : Destination
     /** A topic with its composer focused, to start a chat. */
     data class NewChat(val id: String) : Destination
-    /** A topic with one of its artifacts open, or the orchestrator with one of the workspace's own for a null topic. */
+    /** A topic with one of its artifacts open, or the orchestrator with one of its own for a null topic. */
     data class Artifact(val topic: String?, val artifact: String) : Destination
     data class TopicDetails(val id: String) : Destination
     data class Chat(val id: String) : Destination

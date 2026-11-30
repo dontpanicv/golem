@@ -102,7 +102,7 @@ struct ConversationView: View {
         }
         .mobileBackground()
         .inspector(isPresented: $showArtifacts) {
-            // The orchestrator belongs to the workspace, so its panel shows the workspace's own files and artifacts.
+            // The orchestrator belongs to its person, so its panel shows the person's own files and artifacts.
             Group {
                 if isOrchestrator || state != nil {
                     ArtifactsPanel(

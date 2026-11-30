@@ -181,7 +181,7 @@ class Api {
     private fun filesPath(workspaceId: String, topicId: String?) =
         "/api/v1/workspaces/$workspaceId${topicId?.let { "/topics/$it" } ?: ""}/files"
 
-    /** The files of a topic, or the workspace's own for a null `topicId`. */
+    /** The files of a topic, or the person's own for a null `topicId`. */
     suspend fun files(workspaceId: String, topicId: String?): List<SavedFile> =
         get<SavedFiles>(filesPath(workspaceId, topicId)).files
 
@@ -217,7 +217,7 @@ class Api {
 
     // Artifacts
 
-    /** The artifacts of a topic, or the workspace's own for a null `topicId`. */
+    /** The artifacts of a topic, or the person's own for a null `topicId`. */
     suspend fun artifacts(workspaceId: String, topicId: String?): List<Artifact> =
         get<ArtifactList>(
             "/api/v1/workspaces/$workspaceId${topicId?.let { "/topics/$it" } ?: ""}/artifacts"

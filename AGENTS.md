@@ -66,7 +66,7 @@ addresses, or code and data from employers or clients.
   topic every member sees the person whose message the turn answers. Only background work that acts for no person
   uses the `all…` reads.
 - An orchestrator (`ChatRef.ownerId` set) belongs to one member: every route, tool, search, and memory that reads
-  chats leaves out the orchestrators of other people.
+  chats leaves out the orchestrators of other people, and their files (`people/<person>/files/`) and artifacts.
 - Serve HTML that an agent or a person wrote only from `/a/:id/content`, with its `sandbox` content policy; never run
   it on Golem's origin.
 

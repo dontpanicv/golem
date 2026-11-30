@@ -14,7 +14,7 @@ struct ArtifactsPanel: View {
         }
     }
 
-    /// Nil for the workspace's own files and artifacts.
+    /// Nil for the person's own files and artifacts.
     let topicID: String?
     /// Changes when the chat does, so the files and artifacts load again: they come with messages.
     let changes: Int

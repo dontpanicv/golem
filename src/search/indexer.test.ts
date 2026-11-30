@@ -144,7 +144,7 @@ test("start creates each workspace's folders and indexes a new file soon after i
   );
   try {
     indexer.start();
-    for (const folder of ["notes", "files", "raw", "topics"]) {
+    for (const folder of ["notes", "people", "raw", "topics"]) {
       expect(
         statSync(join(data, "workspaces", "family", folder)).isDirectory()
       ).toBe(true);
@@ -214,11 +214,27 @@ test("a scan indexes finished chat messages, artifacts, and topic files, and ski
     "Ferry tickets for Saturday"
   );
   await Bun.write(
-    join(data, "workspaces", "family", "files", "~$draft.docx"),
+    join(
+      data,
+      "workspaces",
+      "family",
+      "people",
+      "alice",
+      "files",
+      "~$draft.docx"
+    ),
     "lock"
   );
   await Bun.write(
-    join(data, "workspaces", "family", "files", "broken report.docx"),
+    join(
+      data,
+      "workspaces",
+      "family",
+      "people",
+      "alice",
+      "files",
+      "broken report.docx"
+    ),
     "not a zip"
   );
   const indexer = new Indexer(
@@ -304,10 +320,16 @@ test("a scan indexes finished chat messages, artifacts, and topic files, and ski
     ).toEqual(["chat:t1"]);
     // A file Golem cannot read is still found by its name, with no snippet of its stored path.
     expect(
-      (await indexer.search("family", "broken report", 20, null)).results.map(
-        (result) => [result.uri, result.snippet]
-      )
-    ).toEqual([["files/broken report.docx", ""]]);
+      (
+        await indexer.search("family", "broken report", 20, "alice")
+      ).results.map((result) => [result.uri, result.snippet])
+    ).toEqual([["people/alice/files/broken report.docx", ""]]);
+    // A person's own files, which their orchestrator keeps, are theirs alone.
+    for (const realm of ["bob", null]) {
+      expect(
+        (await indexer.search("family", "broken report", 20, realm)).results
+      ).toEqual([]);
+    }
     expect(() => indexer.status("../other")).toThrow("Invalid workspace id");
   } finally {
     await indexer.close();
@@ -389,7 +411,7 @@ test("pictures read while the model is down are read again, and text waits for t
     "#!/bin/sh\nprintf '\\377\\330beach\\377\\331'\n"
   );
   await chmod(fakeFfmpeg, 0o755);
-  const files = join(data, "workspaces", "family", "files");
+  const files = join(data, "workspaces", "family", "people", "alice", "files");
   await mkdir(files, { recursive: true });
   await Bun.write(join(files, "IMG_0001.jpg"), "jpeg");
   await Bun.write(
@@ -411,14 +433,14 @@ test("pictures read while the model is down are read again, and text waits for t
     await indexer.scan("family");
     expect(indexer.status("family")).toMatchObject({ waiting: 0, model: true });
     expect(
-      (await indexer.search("family", "beach", 20, null)).results.map(
+      (await indexer.search("family", "beach", 20, "alice")).results.map(
         (result) => result.modality
       )
     ).toEqual([]);
 
     state.failMedia = false;
     await indexer.scan("family");
-    const beach = await indexer.search("family", "beach", 20, null);
+    const beach = await indexer.search("family", "beach", 20, "alice");
     expect(beach.semantic).toBe(true);
     expect(
       beach.results.map((result) => [result.title, result.modality])
