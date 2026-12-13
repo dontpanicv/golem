@@ -119,7 +119,7 @@ type SearchResult = {
 type RecentSearch = { query: string; searchedAt: number }; // newest first; the same query again, in any case, only moves to the top
 type Member = { userId: string; name: string; email: string; picture: string | null; role: "owner" | "admin" | "member" };
 type Credential = { id: string; label: string; ownerId: string; ownerName: string; shared: boolean; watched: boolean; createdAt: number }; // ownerId: the person who connected it, who alone shares, watches, or deletes it; shared: every member's turns use it, else only its owner's; watched: its owner lets Golem read it for them (`src/intake/`)
-type Integration = { id: string; name: string; connect: "secret" | "sign-in" | "phone"; secretLabel: string | null; labeled: boolean; address: boolean; username: string | null; guide: string[]; watchable: boolean; client: { clientId: string | null; changeable: boolean } | null; credentials: Credential[] }; // watchable: Golem can read a credential of it for its owner; secretLabel: for "secret"; labeled: the person names a credential, else Golem names it from the secret, as Slack's by its workspace; address: the secret, or for "sign-in" the MCP servers, also needs the address of the person's own server; username: the name of the account that the secret also needs, such as "Email", which names the credential; guide: the steps that set it up, in Markdown; client: Golem's own OAuth client, and whether this person may set it
+type Integration = { id: string; name: string; connect: "secret" | "sign-in" | "phone"; secretLabel: string | null; labeled: boolean; address: boolean; username: string | null; guide: string[]; watchable: boolean; client: { clientId: string | null; changeable: boolean } | null; credentials: Credential[] }; // watchable: Golem can read a credential of it for its owner; secretLabel: for "secret"; labeled: the person names a credential, else Golem names it from the secret, as Salus's by its email; address: the secret, or for "sign-in" the MCP servers, also needs the address of the person's own server; username: the name of the account that the secret also needs, such as "Email", which names the credential; guide: the steps that set it up, in Markdown; client: Golem's own OAuth client, and whether this person may set it
 type RoutineRun = {
 	id: string;
 	routineId: string;
@@ -477,7 +477,7 @@ to put that host on the internet while the rest of Golem stays private.
 | Request | Body | Response |
 | --- | --- | --- |
 | `GET …/integrations` | | `Integration[]`, with the person's own credentials and the ones other members shared |
-| `POST …/integrations/:integrationId/credentials` | `{ label?, secret, address?, username? }`; `label` when the integration is `labeled`, `address` when it has `address`, `username` when it has `username` | `Credential`, private; `400` unless `connect` is `"secret"`, or when the integration cannot use the secret, such as a Slack cURL whose session Slack refuses |
+| `POST …/integrations/:integrationId/credentials` | `{ label?, secret, address?, username? }`; `label` when the integration is `labeled`, `address` when it has `address`, `username` when it has `username` | `Credential`, private; `400` unless `connect` is `"secret"`, or when the integration cannot use the secret, such as a Salus password that Salus refuses |
 | `POST …/integrations/:integrationId/connect` | `{ phone }` for `"phone"`; `{ address }` for `"sign-in"` with `address`: the person's own server | `{ url }`: the integration's sign-in page; `{ code }` for `"phone"`. `400` when `address` is not http or https |
 | `POST …/integrations/:integrationId/sign-in` | `{ address }`; `{}` for `"phone"` | `Credential`, private; `400` when the address is not of the person's own sign-in in this workspace, the sign-in did not finish, or the number did not link within a minute |
 | `PUT …/credentials/:credentialId` | `{ shared }`, `{ watched }`, or both | `Credential`; `404` unless it is the person's own; `400` for `watched: true` when the integration is not `watchable` |
@@ -583,7 +583,7 @@ future checks, and useful updates posted in the existing subject chat. Matching 
 the source material. External messages still need the person's request and normal tool approval. Collection runs every 15 minutes, starts one day back, and uses saved cursors with an overlap. A bounded
 poll can retain a backlog checkpoint without claiming complete source coverage.
 
-Personally relevant Slack messages, Primary inbox mail after Gmail filters plus sent-mail context, and both directions of WhatsApp are grouped into bounded batches. Related source history and subject checks reach the
+Primary inbox mail after Gmail filters plus sent-mail context, and both directions of WhatsApp are grouped into bounded batches. Related source history and subject checks reach the
 configured model provider. Golem validates source ids, exact supporting quotes, destinations, and time fields before
 it changes state. Each subject gets its own decision. Current source versions are searchable; older versions remain
 as historical evidence. Full source and decision records live in the private audit database.
@@ -789,7 +789,7 @@ Errors other than `401`, `204`, and `404` have the body `{ error: string }`.
   `git reset --hard`, waits for an approval (`ChatState.approvals`, with a notification) from the member who paired
   the machine when the turn is another person's, and from the turn's person otherwise; a command that dcg cannot judge
   waits too. Other commands, file reads, and file writes run at once.
-- A connector tool that acts as a person, such as `google_mail_send`, `google_mail_send_draft`, `slack_send`,
+- A connector tool that acts as a person, such as `google_mail_send`, `google_mail_send_draft`,
   `whatsapp_send`, `whatsapp_send_file`, or a `google_calendar_*_event` call with `notify`, waits for an approval before every call, which shows what it sends: from the person who added the credential that it uses while
   they are a member, else from the turn's person. `"turn"` allows only that call. A routine's script cannot call it.
 - Agents reach public addresses only: the browser and `save_file` go through Golem's egress proxy, which refuses

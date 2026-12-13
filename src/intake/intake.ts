@@ -393,7 +393,7 @@ export class Intake {
       current.payload !== payload &&
       messageContent(current.payload) === messageContent(payload)
     ) {
-      // A display name that the source learned later, such as a Slack user's, is not a new message to assess.
+      // A display name that the source learned later, such as a WhatsApp contact's, is not a new message to assess.
       this.database
         .query("UPDATE intake_item SET payload=? WHERE id=?")
         .run(payload, current.id);

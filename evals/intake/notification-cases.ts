@@ -4,10 +4,10 @@ const now = Date.parse("2026-11-04T10:00:00+01:00");
 const day = 86_400_000;
 const request: Evidence = {
   id: "request",
-  conversation: "slack:project",
+  conversation: "whatsapp:project",
   text: "Can you review the draft?",
   at: now - 3_600_000,
-  source: "Slack; project discussion; colleague",
+  source: "WhatsApp; project discussion; colleague",
   url: null,
   fromOwner: false,
 };
@@ -36,7 +36,7 @@ const base: AssessmentInput = {
     },
   ],
   checks: [],
-  coverage: [{ source: "Slack", through: now, error: null }],
+  coverage: [{ source: "WhatsApp", through: now, error: null }],
 };
 const period: Evidence = {
   ...request,

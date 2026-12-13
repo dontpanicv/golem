@@ -47,7 +47,7 @@ async function setup(
     noticeReply?: boolean;
     actualReview?: boolean;
     decide?: (input: AssessmentInput) => Assessment[];
-    source?: "google" | "slack" | "whatsapp";
+    source?: "google" | "whatsapp";
     silent?: boolean;
     failAfterChatStart?: boolean;
     plan?: (input: MorningInput) => MorningPlan;
@@ -643,7 +643,7 @@ test("opting out pauses queued source reads and another account cannot inject ev
   expect(intake.openChecks(run.workspaceId, run.owner)).toHaveLength(0);
 });
 
-test.each(["slack", "whatsapp", "google"] as const)(
+test.each(["whatsapp", "google"] as const)(
   "a normal request and the owner's reply an hour later stay silent (%s)",
   async (source) => {
     const run = await setup({
@@ -687,7 +687,7 @@ test.each(["slack", "whatsapp", "google"] as const)(
 
 test("an owner reply after the update is posted suppresses a proposed push and keeps the update", async () => {
   const run = await setup({
-    source: "slack",
+    source: "whatsapp",
     target: "private",
     actualReview: true,
     decide: (input) => {

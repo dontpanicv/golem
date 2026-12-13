@@ -219,10 +219,8 @@ export class IntakeArchives {
         continue;
       }
       const item = JSON.parse(row.payload) as WatchedItem;
-      const daily =
-        credential.integration === "whatsapp" ||
-        (credential.integration === "slack" && !item.chat.includes("/"));
-      const period = daily ? calendarDay(item.at) : "";
+      const period =
+        credential.integration === "whatsapp" ? calendarDay(item.at) : "";
       const id = hash(
         JSON.stringify([
           workspaceId,

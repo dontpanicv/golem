@@ -121,84 +121,74 @@ async function setup(integration = "google") {
   };
 }
 
-test.each(["google", "slack"])(
-  "%s conversations keep one file and a stable id across days, edits, and retries",
-  async (integration) => {
-    const run = await setup(integration);
-    const chat = integration === "slack" ? "channel/root" : "mail-thread";
-    const first = run.put("one", chat, START, "First question");
-    const [initial] = await run.archives.save(
-      run.workspace.id,
-      run.topic.id,
-      run.owner,
-      [first]
-    );
-    const second = run.put("two", chat, START + DAY, "The reply", {
-      fromOwner: true,
-    });
-    const [updated] = await run.archives.save(
-      run.workspace.id,
-      run.topic.id,
-      run.owner,
-      [second, first]
-    );
-    expect(updated!.id).toBe(initial!.id);
-    expect(
-      (await run.files()).filter((file) => file.name.endsWith(".md"))
-    ).toHaveLength(1);
-    expect(await run.text(updated!.id)).toContain("First question");
-    expect(await run.text(updated!.id)).toContain("The reply");
-    const edited = run.put("two", chat, START + DAY, "The corrected reply", {
-      fromOwner: true,
-    });
-    await run.archives.save(run.workspace.id, run.topic.id, run.owner, [
-      edited,
-    ]);
-    const body = await run.text(updated!.id);
-    expect(body).toContain("The corrected reply");
-    expect(body).not.toContain("The reply");
-    expect(body.match(/Source message: two/g)).toHaveLength(1);
-    const [stored] = await run.files();
-    await run.archives.save(run.workspace.id, run.topic.id, run.owner, [
-      second,
-    ]);
-    expect((await run.files())[0]!.time).toBe(stored!.time);
-  }
-);
+test("google conversations keep one file and a stable id across days, edits, and retries", async () => {
+  const run = await setup("google");
+  const chat = "mail-thread";
+  const first = run.put("one", chat, START, "First question");
+  const [initial] = await run.archives.save(
+    run.workspace.id,
+    run.topic.id,
+    run.owner,
+    [first]
+  );
+  const second = run.put("two", chat, START + DAY, "The reply", {
+    fromOwner: true,
+  });
+  const [updated] = await run.archives.save(
+    run.workspace.id,
+    run.topic.id,
+    run.owner,
+    [second, first]
+  );
+  expect(updated!.id).toBe(initial!.id);
+  expect(
+    (await run.files()).filter((file) => file.name.endsWith(".md"))
+  ).toHaveLength(1);
+  expect(await run.text(updated!.id)).toContain("First question");
+  expect(await run.text(updated!.id)).toContain("The reply");
+  const edited = run.put("two", chat, START + DAY, "The corrected reply", {
+    fromOwner: true,
+  });
+  await run.archives.save(run.workspace.id, run.topic.id, run.owner, [edited]);
+  const body = await run.text(updated!.id);
+  expect(body).toContain("The corrected reply");
+  expect(body).not.toContain("The reply");
+  expect(body.match(/Source message: two/g)).toHaveLength(1);
+  const [stored] = await run.files();
+  await run.archives.save(run.workspace.id, run.topic.id, run.owner, [second]);
+  expect((await run.files())[0]!.time).toBe(stored!.time);
+});
 
-test.each(["whatsapp", "slack"])(
-  "%s long-running chats have one file per local calendar day",
-  async (integration) => {
-    const run = await setup(integration);
-    const chat = integration === "slack" ? "group-direct" : "family@g.us";
-    const rows = [
-      run.put("one", chat, START, "Morning", { group: true }),
-      run.put("two", chat, START + 1000, "Later", { group: true }),
-      run.put("three", chat, START + DAY, "Tomorrow", { group: true }),
-    ];
-    const saved = await run.archives.save(
-      run.workspace.id,
-      run.topic.id,
-      run.owner,
-      rows
-    );
-    expect(saved).toHaveLength(2);
-    const bodies = await Promise.all(saved.map((file) => run.text(file.id)));
-    expect(
-      bodies.some(
-        (body) =>
-          body.includes("Morning") &&
-          body.includes("Later") &&
-          !body.includes("Tomorrow")
-      )
-    ).toBe(true);
-    expect(
-      bodies.some(
-        (body) => body.includes("Tomorrow") && !body.includes("Morning")
-      )
-    ).toBe(true);
-  }
-);
+test("whatsapp long-running chats have one file per local calendar day", async () => {
+  const run = await setup("whatsapp");
+  const chat = "family@g.us";
+  const rows = [
+    run.put("one", chat, START, "Morning", { group: true }),
+    run.put("two", chat, START + 1000, "Later", { group: true }),
+    run.put("three", chat, START + DAY, "Tomorrow", { group: true }),
+  ];
+  const saved = await run.archives.save(
+    run.workspace.id,
+    run.topic.id,
+    run.owner,
+    rows
+  );
+  expect(saved).toHaveLength(2);
+  const bodies = await Promise.all(saved.map((file) => run.text(file.id)));
+  expect(
+    bodies.some(
+      (body) =>
+        body.includes("Morning") &&
+        body.includes("Later") &&
+        !body.includes("Tomorrow")
+    )
+  ).toBe(true);
+  expect(
+    bodies.some(
+      (body) => body.includes("Tomorrow") && !body.includes("Morning")
+    )
+  ).toBe(true);
+});
 
 test("a Plaud recording keeps its latest summary in one meeting file", async () => {
   const run = await setup("plaud");

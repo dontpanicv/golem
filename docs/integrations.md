@@ -12,9 +12,9 @@ Settings shows the steps that set up each integration: click ⓘ on it. The step
 
 Google, Netatmo, and Tesla need an OAuth client of your own, which the server's owner (the first of `allowed_emails`)
 sets with **Client** on the integration; the next sign-in uses it at once. Until then, only the owner sees it. Google
-also needs `gog` on the Golem machine, Slack `slackcli`, WhatsApp `wacli`, and Tesla `tesla-control`, in the `PATH` of
-the Golem service; install them, for example with `brew install gogcli`, `brew install shaharia-lab/tap/slackcli`, and
-`brew install openclaw/tap/wacli`, and for Tesla see below. Then click **Reload** on Configuration in Settings. Golem
+also needs `gog` on the Golem machine, WhatsApp `wacli`, and Tesla `tesla-control`, in the `PATH` of
+the Golem service; install them, for example with `brew install gogcli` and `brew install
+openclaw/tap/wacli`, and for Tesla see below. Then click **Reload** on Configuration in Settings. Golem
 does not show these integrations without them.
 
 The sign-in pages of Google, Netatmo, Rohlík, Plaud, and T3 Code end at `https://localhost/golem-sign-in?code=…`, and Tesla's,
@@ -33,18 +33,6 @@ Gmail, and Golem sends nothing when the draft changed after you allowed it. Agen
 They search Drive, read Docs and Sheets, create Docs, and change only the Docs that they created. They upload files of
 the workspace to Drive and share the files that they uploaded or created, with anyone who has the link, a person, or a
 domain; Google sends no invitation email.
-
-## Slack
-
-Golem uses [slackcli](https://github.com/shaharia-lab/slackcli) with the session of your browser, so it needs no Slack
-app and no administrator. In Slack's web app, copy a request to `api/` from the developer tools as cURL, and paste it
-in Golem: slackcli checks the session with Slack, and Golem keeps it encrypted and names the account after the Slack
-workspace. Add each Slack workspace on its own. The session gives the same access as your login, and it ends when you
-sign out of Slack in that browser.
-
-Agents search and read messages, topics, chats, unread messages, and canvases, find people, make drafts that you
-send from Slack, and send messages after you allow each one. Each command runs in a home of its own, which Golem
-removes after it.
 
 ## WhatsApp
 

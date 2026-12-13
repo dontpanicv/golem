@@ -45,7 +45,7 @@ export interface Integration {
   readonly connect: "secret" | "sign-in" | "phone";
   /** The name of the secret, for `connect: "secret"`. */
   readonly secretLabel: string | null;
-  /** Whether the person names a credential; else Golem names it from the secret, such as by its Slack workspace. */
+  /** Whether the person names a credential; else Golem names it from the secret, such as by its account. */
   readonly labeled: boolean;
   /** Whether a secret also needs the address of the person's own server, such as their Home Assistant's. */
   readonly address: boolean;
@@ -85,7 +85,7 @@ export interface ConnectorTool<Parameters extends TSchema = TSchema> {
     save?: SaveFile
   ): Promise<unknown>;
   /**
-   * What a person allows before each call, such as `Send on Slack to #family: Dinner at 7`; `execute` then gets it as
+   * What a person allows before each call, such as `Send on WhatsApp to Family: Dinner at 7`; `execute` then gets it as
    * `allowed`. A tool with it acts as the person, such as one that sends; it asks every time. `null` when this call
    * does not act as the person, such as an event that emails nobody.
    */
@@ -164,8 +164,8 @@ export interface Connector {
   /** The only tools of its MCP servers that agents get, when the others serve only the server's own agents. */
   readonly shownTools?: readonly string[];
   /**
-   * Makes the secret that Golem keeps, and its label, from what the person pastes, such as a cURL command of Slack's
-   * web app; it throws when that does not work. Without it, Golem keeps the pasted secret, and the person names it.
+   * Makes the secret that Golem keeps, and its label, from what the person pastes, such as a Salus sign-in; it
+   * throws when that does not work. Without it, Golem keeps the pasted secret, and the person names it.
    */
   readonly secretFrom?: (
     input: string
@@ -1306,7 +1306,7 @@ export class Integrations {
             )
             .map(
               (tool): AccountTool => ({
-                // Slack's tools already start with `slack_`.
+                // Some servers' tools already start with it, such as T3 Code's `t3_`.
                 name: tool.name.startsWith(prefix)
                   ? tool.name
                   : `${prefix}${tool.name}`,

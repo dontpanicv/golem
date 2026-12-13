@@ -5,12 +5,10 @@ They do not need to maintain a task list or set a routine for each expected repl
 
 ## The process
 
-1. **Collect.** Gmail, WhatsApp, Slack, and Plaud have read adapters. Each account is off until its owner turns on
+1. **Collect.** Gmail, WhatsApp, and Plaud have read adapters. Each account is off until its owner turns on
    Read for me. Polls run every 15 minutes. The first poll starts one day back. Later polls use a durable cursor,
    an overlap, and bounded work. A failed or incomplete poll preserves its cursor. Raw results go to the audit.
-2. **Select and batch.** Slack retains the person's messages, direct mentions, DMs, group DMs, and replies in
-   threads where they wrote or were mentioned. The adapter resolves Slack thread roots and preserves cursors for
-   deferred lookups and partial thread reads. General channel activity is excluded. Gmail and WhatsApp keep incoming
+2. **Select and batch.** Gmail and WhatsApp keep incoming
    and outgoing text regardless of whether Golem sent it. Each judge batch has at most six source conversations and
    normally 24,000 characters of new text. A larger individual message remains whole in its own batch.
 3. **Recall and assess.** FTS5 and EmbeddingGemma find candidate subject chats. Recall adds only matching checks,
@@ -67,7 +65,7 @@ They do not need to maintain a task list or set a routine for each expected repl
    draft or other work is made unless the person asks in the chat.
 8. **Return source findings.** Successful connector reads in a chat can add original source
    records to intake. Gmail thread reads decode MIME bodies and exclude drafts; WhatsApp message and search reads keep
-   incoming and outgoing text; Slack reads keep the personal selection rule; Plaud note reads keep summaries only.
+   incoming and outgoing text; Plaud note reads keep summaries only.
    The connector, not the agent, supplies the account and returned records. Only the owner of a still-enabled account
    can feed its reads back. Intake stores the evidence and a durable pending read in `intake_source_read`.
    A message that intake has not judged yet also gets the normal assessment, so a reply that an agent reads first
@@ -78,7 +76,7 @@ They do not need to maintain a task list or set a routine for each expected repl
    retain their pending read and retry with backoff; a failed chat cannot block unrelated source-read assessments.
    Repeated reads reuse the evidence and assessment. These targeted reads do not advance polling coverage.
 
-A source conversation is an email conversation, a WhatsApp chat, a Slack thread or DM, or a Plaud recording. A Golem
+A source conversation is an email conversation, a WhatsApp chat, or a Plaud recording. A Golem
 chat is a conversation about a subject. These are different. A source conversation can contain several subjects;
 a subject can span several accounts and Golem chats.
 
@@ -149,9 +147,7 @@ clients. The web and iOS account settings expose the same opt-in.
 
 ## Verification
 
-The direct-judge revision passes its tests, lint, and backend and web type checks. Source tests cover Slack's own
-messages, exact mentions, DMs, group DMs, participating-chat replies, unrelated-topic exclusion, deferred root
-lookups, and partial chat cursors. Intake tests cover whole long email bodies, outgoing direction, attachment
+The direct-judge revision passes its tests, lint, and backend and web type checks. Intake tests cover whole long email bodies, outgoing direction, attachment
 metadata, bounded batches, per-batch retry isolation, scoped checks, and a queued review's fixed subject.
 Intake does not read the messages that people write in Golem chats; agents apply corrections with `intake_update`.
 
@@ -218,11 +214,9 @@ Source files represent conversations, rather than individual messages:
 | Source | One Markdown file |
 | --- | --- |
 | Gmail | One source email thread |
-| Slack channel | One source thread, including its selected replies |
-| Slack DM or group DM | One conversation per local calendar day |
 | WhatsApp | One conversation per local calendar day |
 | Plaud | One meeting, with its latest summary |
 
 New messages update the same file ID. Message edits replace their earlier text in that file. Each entry keeps its original source ID, date, sender, and source link. Attachments remain separate files and appear as links in the conversation file. Overlapping polls and retries do not add duplicate entries or files. The archive is scoped to the owner, account, and destination topic: a shared family review receives only messages selected for that topic. It does not receive the rest of a private conversation.
 
-Older per-message source files stay as they are, so the links to them in earlier messages keep working. A Slack search records only its counts in the audit; the messages that intake keeps are recorded with the collection result.
+Older per-message source files stay as they are, so the links to them in earlier messages keep working.

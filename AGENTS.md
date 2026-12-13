@@ -56,8 +56,7 @@ addresses, or code and data from employers or clients.
   review in the 08:00 hour, which groups them by matter, posts one message to each chat with what it asks of the
   person, keeps a check of each ask that the morning summary nudges every 2 days until it is handled or the person
   says it is done, rejected, or someone else's, and sends the person one summary with a notification. Another notification needs a separate supported reason and a fresh
-  source check; useful answers alone never notify. No separate worker chat is made. Code selects personally relevant Slack
-  conversations and keeps incoming and outgoing context. Bounded batches and subject-scoped recall reach the
+  source check; useful answers alone never notify. No separate worker chat is made. Bounded batches and subject-scoped recall reach the
   configured model provider. Silent filing starts no agent turn and sends no push.
 - Every workspace read and write goes through `Workspaces.requireMember`; answer `404` to non-members.
 - Golem has one workspace, the family's; nobody makes or deletes one. A private topic (`topic.owner_id`) and all

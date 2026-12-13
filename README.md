@@ -31,7 +31,7 @@ SQLite and Markdown.
 - **It makes pages and small apps.** Ask for an invite, a poll, a packing list, or a game, and Golem builds it as an
   artifact that keeps its own data. Keep it for the family, or share a public link with anyone, while the rest of
   Golem stays private.
-- **It reads your accounts for you.** Turn on "Read for me" for mail, WhatsApp, Slack, or Plaud. Golem keeps useful
+- **It reads your accounts for you.** Turn on "Read for me" for mail, WhatsApp, or Plaud. Golem keeps useful
   context and follows unresolved matters. If the builder has 30 days to reply, Golem checks later without a routine
   or a task card. A local model reads new material first.
 - **It stays quiet.** Passive updates send no push. Golem tells you about useful changes and due follow-ups in your
@@ -201,7 +201,6 @@ setup of each one.
 | Rohlík | Groceries | Rohlík's MCP server |
 | Plaud | Recordings and their notes | Plaud's MCP server |
 | T3 Code | Start and follow coding threads in a project on the person's machine | The MCP server of their own T3 Code |
-| Slack | Read and send after approval | A request of the Slack web app, pasted as cURL, through [slackcli](https://github.com/shaharia-lab/slackcli) |
 | WhatsApp | Read and send after approval | A linked device, through [wacli](https://github.com/openclaw/wacli) |
 | X | Read | Session cookies, through [Rettiwt-API](https://github.com/Rishikant181/Rettiwt-API) |
 | Instagram | Read | Session cookie |
@@ -321,11 +320,9 @@ run at a place instead of on a schedule; the phone tells Golem when it happens.
 ### Your accounts, read for you
 
 Turn on "Read for me" for each account in Settings. Golem reads incoming and outgoing material every 15 minutes.
-The first read covers one day; later reads continue from a saved cursor, including after an outage. Slack covers
-private messages, mentions, and your own messages. Plaud supplies meeting summaries.
+The first read covers one day; later reads continue from a saved cursor, including after an outage. Plaud supplies meeting summaries.
 
-Intake keeps Slack messages that the person sends, direct mentions, DMs, group DMs, and replies in those Slack
-chats. Gmail reads incoming mail only from the Primary inbox after Gmail filters, plus sent mail for context. It excludes archived incoming mail, other inbox categories, spam, trash, and drafts before fetching bodies. WhatsApp retains both incoming and outgoing text. The configured judge reads bounded batches
+Gmail reads incoming mail only from the Primary inbox after Gmail filters, plus sent mail for context. It excludes archived incoming mail, other inbox categories, spam, trash, and drafts before fetching bodies. WhatsApp retains both incoming and outgoing text. The configured judge reads bounded batches
 with subject-scoped source history and candidate Golem chats. EmbeddingGemma remains the local recall model.
 There is no separate relevance-reading model.
 
@@ -349,7 +346,7 @@ Silent context updates and filing send no push. No source starts an agent, so no
 you unless you ask. External messages still need a person's request and approval.
 
 Source data, model calls, searches, state changes, agent work, and corrections go to a separate private `audit.sqlite`.
-Source files stay grouped: one per Gmail or Slack thread, one per Plaud meeting, and one per conversation per day for WhatsApp and Slack DMs. New messages update the same file.
+Source files stay grouped: one per Gmail thread, one per Plaud meeting, and one per conversation per day for WhatsApp. New messages update the same file.
 
 **Following** shows what Golem is monitoring, the supporting sources, and the change history. Mark a matter handled, stop it, reopen it, or correct it in plain text. Stopping a matter does not mark it complete. Corrections remain in the audit and guide later assessments.
 
@@ -450,7 +447,7 @@ so they work without a connection and nothing is downloaded on the phone.
 - **A ChatGPT account** for the model, and enough free memory for the local search model.
 - **Optional:** an Apple Developer account and Xcode for the iPhone app and its push notifications, the Android SDK
   and JDK 17 for the Android app, and `gog`,
-  `slackcli`, `wacli`, or `tesla-control` for those integrations.
+  `wacli`, or `tesla-control` for those integrations.
 
 ### Run it
 
@@ -617,7 +614,7 @@ Golem stands on the work of these projects and people:
   [Coil](https://coil-kt.github.io/coil/), [OkHttp](https://square.github.io/okhttp/), and
   [multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer).
 - **Integrations:** [gog](https://github.com/openclaw/gogcli), [wacli](https://github.com/openclaw/wacli),
-  [slackcli](https://github.com/shaharia-lab/slackcli), [Rettiwt-API](https://github.com/Rishikant181/Rettiwt-API),
+  [Rettiwt-API](https://github.com/Rishikant181/Rettiwt-API),
   [vehicle-command](https://github.com/teslamotors/vehicle-command),
   [salus-it500-cloud](https://github.com/Peterka35/salus-it500-cloud), and TeslaMate for the charging log.
 - **Models:** [EmbeddingGemma 2](https://huggingface.co/ggml-org/embeddinggemma-2-GGUF) by Google (Apache 2.0);
