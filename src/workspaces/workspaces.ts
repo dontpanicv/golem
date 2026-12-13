@@ -347,6 +347,24 @@ export class Workspaces {
       .run(icon, topicId, workspaceId);
   }
 
+  /** Turns Prepare on or off for a topic, for an agent that acts for a person who sees it. */
+  setTopicPrepare(workspaceId: string, topicId: string, on: boolean): void {
+    this.database
+      .query(
+        "UPDATE topic SET prepare = ? WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL"
+      )
+      .run(on ? 1 : 0, topicId, workspaceId);
+  }
+
+  /** Whether a topic has Prepare: the standing request of its people that Golem prepares the next step of an ask. */
+  prepares(topicId: string): boolean {
+    return (
+      this.database
+        .query("SELECT 1 FROM topic WHERE id = ? AND prepare = 1")
+        .get(topicId) !== null
+    );
+  }
+
   /** The facts that the people of the workspace wrote, such as names, birthdays, and places. */
   facts(workspaceId: string, user: User): Facts {
     this.requireMember(workspaceId, user);
@@ -419,7 +437,33 @@ export class Workspaces {
         now,
         chat.orchestrator ? 1 : 0
       );
+    if (!chat.orchestrator) {
+      this.joinChat(chat.id, chat.createdBy);
+    }
     return { id: chat.id, topicId, title, updatedAt: now, settledAt: null };
+  }
+
+  /**
+   * Records that a person takes part in a chat: they started it, wrote in it, or allowed Golem to write there for
+   * them. In a chat every member sees, that is their consent to put their private matters there.
+   */
+  joinChat(chatId: string, userId: string): void {
+    this.database
+      .query(
+        "INSERT INTO chat_participant (chat_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING"
+      )
+      .run(chatId, userId);
+  }
+
+  /** Whether a person takes part in a chat; see `joinChat`. */
+  inChat(chatId: string, userId: string): boolean {
+    return (
+      this.database
+        .query(
+          "SELECT 1 FROM chat_participant WHERE chat_id = ? AND user_id = ?"
+        )
+        .get(chatId, userId) !== null
+    );
   }
 
   /**

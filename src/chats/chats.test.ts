@@ -123,6 +123,24 @@ function agent(context: Context, options?: SimpleStreamOptions) {
       `<summary>What the family eats.</summary><brief>## Now\n- Pasta tonight ${/\[[^\]]*\]\(chat:[\w-]+\)/.exec(textOf(context.messages.at(-1)!))![0]}</brief>`
     );
   }
+  if (system.includes("You look for repeats")) {
+    return fauxAssistantMessage(
+      (textOf(context.messages.at(-1)!).match(/pool temperature/g) ?? [])
+        .length > 1
+        ? JSON.stringify({
+            suggest: [
+              {
+                kind: "routine",
+                person: "Alice",
+                name: "Pool temperature",
+                schedule: "0 7 * * *",
+                instructions: "Say the pool temperature, or stay quiet",
+              },
+            ],
+          })
+        : "{}"
+    );
+  }
   if (system.includes("You are the learning loop")) {
     return fauxAssistantMessage(
       textOf(context.messages.at(-1)!).includes("I am vegetarian")
@@ -2435,6 +2453,113 @@ test("a command that dcg flags waits for a person: the turn's, or the one who pa
   }
 });
 
+test("work that leaves a private chat for a place that others see waits for its person, once for each chat", async () => {
+  const home = await golem.app.workspaces.create(alice, "Audience");
+  await golem.app.workspaces.addMember(home.id, alice, bob.email);
+  const mine = golem.app.workspaces.createTopic(home.id, alice, "mine", true);
+  const dataDirectory = await mkdtemp(join(tmpdir(), "golem-audience-"));
+  const chats = savingChats(
+    dataDirectory,
+    () => Promise.reject(new Error("unused")),
+    async () => null
+  );
+  const start = async (script: string) => {
+    const summary = await chats.create(
+      home.id,
+      alice,
+      mine.id,
+      `Run code: ${script} text("finished");`
+    );
+    return golem.app.workspaces
+      .allChatsIn(home.id)
+      .find((candidate) => candidate.id === summary.id)!;
+  };
+  const waiting = (chat: ChatRef) =>
+    until(
+      () => chats.messages(chat),
+      (state) => state.approvals.length === 1
+    ).then((state) => state.approvals[0]!);
+  const party = () =>
+    golem.app.workspaces
+      .allChatsIn(home.id)
+      .find((candidate) => candidate.title === "Party");
+  const startShared =
+    'await tools.start_chat({ topic: "general", message: "Plan it", title: "Party" });';
+  try {
+    // Without her answer, nothing of her private chat reaches the topic that Bob sees.
+    const denied = await start(startShared);
+    const asked = await waiting(denied);
+    expect(asked).toMatchObject({
+      tool: "start_chat",
+      text: "Start a chat in #general with: Plan it, which Bob can see",
+      approverId: alice.id,
+      allowsTurn: false,
+    });
+    chats.answerApproval(denied.id, asked.id, alice, false, "once");
+    await answeredIn(chats, home.id, denied.id);
+    expect(toolResults.at(-1)).toContain("Alice did not allow this.");
+    expect(party()).toBeUndefined();
+
+    const allowed = await start(startShared);
+    chats.answerApproval(
+      allowed.id,
+      (await waiting(allowed)).id,
+      alice,
+      true,
+      "once"
+    );
+    await answeredIn(chats, home.id, allowed.id);
+    expect(golem.app.workspaces.inChat(party()!.id, alice.id)).toBe(true);
+    expect(golem.app.workspaces.inChat(party()!.id, bob.id)).toBe(false);
+
+    // She takes part in that chat now, so a message to it asks nothing.
+    const again = await start(
+      `await tools.send_to_chat({ chat: "${party()!.id}", message: "Soup" });`
+    );
+    await answeredIn(chats, home.id, again.id);
+    expect(toolResults.at(-1)).toContain("finished");
+
+    // A settled chat takes work only with reopen.
+    golem.app.workspaces.setChatSettled(home.id, party()!.id, alice, true);
+    const settled = await start(
+      `await tools.send_to_chat({ chat: "${party()!.id}", message: "Soup" });`
+    );
+    await answeredIn(chats, home.id, settled.id);
+    expect(toolResults.at(-1)).toContain("That chat is settled.");
+    const reopened = await start(
+      `await tools.send_to_chat({ chat: "${party()!.id}", message: "Soup", reopen: true });`
+    );
+    await answeredIn(chats, home.id, reopened.id);
+    expect(toolResults.at(-1)).toContain("finished");
+    expect(party()!.settledAt).toBeNull();
+  } finally {
+    await chats.closeAll();
+    await rm(dataDirectory, { recursive: true, force: true });
+  }
+});
+
+test("the weekly look at a person's messages of all their chats suggests an automation for a repeat", async () => {
+  golem.faux.appendResponses(Array.from({ length: 20 }, () => agent));
+  const home = await golem.app.workspaces.create(alice, "Repeats");
+  const general = golem.app.workspaces.topics(home.id, alice)[0]!;
+  const orchestrator = await golem.app.chats.orchestrator(home.id, alice);
+  const ask = async (text: string) => {
+    const chat = await golem.app.chats.create(home.id, alice, general.id, text);
+    await until(
+      () => golem.app.chats.messages(golem.app.workspaces.chat(chat.id, alice)),
+      (state) => !state.running && state.messages.length === 2
+    );
+  };
+  await ask("What is the pool temperature?");
+  await golem.app.chats.suggestRepeats(home.id, Date.now());
+  expect(golem.app.agenda.upcoming(home.id, alice).suggestions).toEqual([]);
+  await ask("Tell me the pool temperature");
+  await golem.app.chats.suggestRepeats(home.id, Date.now());
+  expect(golem.app.agenda.upcoming(home.id, alice).suggestions).toMatchObject([
+    { kind: "routine", name: "Pool temperature", chatId: orchestrator.id },
+  ]);
+});
+
 test("a script gets a connector tool's long answer whole, and an error for one that is too big", async () => {
   const home = await golem.app.workspaces.create(alice, "Long answers");
   const general = golem.app.workspaces.topics(home.id, alice)[0]!;
@@ -2811,6 +2936,7 @@ test("the model calls the core tools itself, and every other tool from codemode 
     "merge_topic",
     "move_chat",
     "notify",
+    "prepare_topic",
     "read_chat",
     "read_file",
     "recall",

@@ -54,6 +54,8 @@ async function setup(
     /** The person's reminders, as the morning review reads them. */
     reminders?: (ownerId: string) => unknown[];
     learned?: (ownerId: string) => LearnedItem[];
+    /** The person never took part in the shared target chat. */
+    outsider?: boolean;
     /** Fails a post to a chat, as when the conversation is not reachable. */
     postFails?: (chatId: string) => boolean;
   } = {}
@@ -83,6 +85,10 @@ async function setup(
         "Flat repair claim"
       )
     : null;
+  // The person wrote in the shared chat before: that is their consent to file there.
+  if (target && options.target === "shared" && !options.outsider) {
+    app.app.workspaces.joinChat(target.id, owner.id);
+  }
   const posts: {
     chatId: string;
     text: string;
@@ -90,6 +96,7 @@ async function setup(
     files: readonly { id: string; name: string }[];
   }[] = [];
   const plans: MorningInput[] = [];
+  const prepared: { chatId: string; text: string }[] = [];
   const reviews: {
     chatId: string;
     requestId: string;
@@ -161,6 +168,10 @@ async function setup(
       if (chat.ownerId === null) {
         postHook?.();
       }
+    },
+    instruct: async (chat, text) => {
+      prepared.push({ chatId: chat.id, text });
+      return null;
     },
     file: app.app.chats.file.bind(app.app.chats),
     orchestrator: app.app.chats.orchestrator.bind(app.app.chats),
@@ -346,6 +357,7 @@ async function setup(
     reviews,
     posts,
     plans,
+    prepared,
     token,
     credential,
     enable: (value: boolean) => {
@@ -2472,6 +2484,7 @@ test("the morning review reuses a differently titled chat created after queuing"
     topic.id,
     "Balcony repairs"
   );
+  app.app.workspaces.joinChat(existing.id, run.owner.id);
   await intake.tick(Date.parse("2026-10-02T08:00:00+02:00"));
   expect(run.posts[0]!.chatId).toBe(existing.id);
   expect(subjectChats(run)).toHaveLength(1);
@@ -3074,4 +3087,127 @@ test("new messages of a busy conversation can reach the chat of its check", asyn
   const last = run.snapshots.at(-1)!;
   expect(last.checks.map((check) => check.chatId)).toEqual([claimId]);
   expect(last.chats.map((chat) => chat.id)).toContain(claimId);
+});
+
+test("a chat has one ask: a new matter takes its place, the assessment never rewrites it, and it is nudged 3 times, then waits", async () => {
+  let ask = "Reply to the builder";
+  const run = await setup({
+    target: "private",
+    decide: (input) =>
+      input.newEvidenceIds.length
+        ? [
+            {
+              ...chatUpdate(input),
+              attention: "brief",
+              // The assessment tries to turn the ask into a memo.
+              checks: input.checks
+                .filter((check) => check.ask)
+                .map((check) => ({
+                  id: check.id,
+                  text: "A long memo about the claim",
+                  evidence: input.evidence[0]!.id,
+                  quote: input.evidence[0]!.text,
+                  at: null,
+                  afterDays: null,
+                })),
+            },
+          ]
+        : [],
+    plan: (input) => ({
+      summary: "One matter",
+      matters: input.updates.length
+        ? [
+            {
+              updates: input.updates.map((update) => update.id),
+              chatId: input.updates[0]!.chatId,
+              title: "Flat repair claim",
+              topicId: null,
+              newTopic: null,
+              message: "The builder wrote.",
+              ask,
+              due: null,
+              line: ask,
+            },
+          ]
+        : [],
+      dropped: [],
+      closed: [],
+    }),
+  });
+  const asks = () =>
+    intake
+      .openChecks(run.workspaceId, run.owner)
+      .filter((each) => each.ask)
+      .map((each) => each.text);
+  await intake.tick(START);
+  await intake.tick(Date.parse("2026-10-02T08:00:00+02:00"));
+  expect(asks()).toEqual(["Reply to the builder"]);
+  expect(run.prepared).toHaveLength(0);
+
+  ask = "Send the builder the photos";
+  run.items([
+    item(
+      "photos",
+      "Please send the photos.",
+      false,
+      Date.parse("2026-10-02T09:00:00+02:00")
+    ),
+  ]);
+  await intake.tick(Date.parse("2026-10-02T10:00:00+02:00"));
+  expect(asks()).toEqual(["Reply to the builder"]);
+  await intake.tick(Date.parse("2026-10-03T08:00:00+02:00"));
+  expect(asks()).toEqual(["Send the builder the photos"]);
+
+  const posted = run.posts.length;
+  for (const day of ["05", "07", "09", "11", "13"]) {
+    await intake.tick(Date.parse(`2026-10-${day}T08:00:00+02:00`));
+  }
+  expect(run.posts.length - posted).toBe(3);
+  expect(asks()).toEqual(["Send the builder the photos"]);
+});
+
+test("in a topic with Prepare, a morning matter that asks something gives the chat's agent its next step", async () => {
+  const run = await setup({
+    target: "private",
+    decide: (input) => [{ ...chatUpdate(input), attention: "brief" }],
+    plan: (input) => ({
+      summary: "One matter",
+      matters: [
+        {
+          updates: input.updates.map((update) => update.id),
+          chatId: input.updates[0]!.chatId,
+          title: "Flat repair claim",
+          topicId: null,
+          newTopic: null,
+          message: "The builder wrote.",
+          ask: "Reply to the builder",
+          due: null,
+          line: "Reply to the builder",
+        },
+      ],
+      dropped: [],
+      closed: [],
+    }),
+  });
+  app.app.workspaces.setTopicPrepare(
+    run.workspaceId,
+    run.target!.topicId,
+    true
+  );
+  await intake.tick(START);
+  await intake.tick(Date.parse("2026-10-02T08:00:00+02:00"));
+  expect(run.prepared).toEqual([
+    {
+      chatId: run.target!.id,
+      text: "Prepare the next step for: Reply to the builder",
+    },
+  ]);
+});
+
+test("a source never reaches a shared chat that its person takes no part in", async () => {
+  const run = await setup({ target: "shared", outsider: true });
+  await intake.tick(START);
+  expect(
+    run.snapshots.flatMap((input) => input.chats.map((chat) => chat.id))
+  ).not.toContain(run.target!.id);
 });

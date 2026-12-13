@@ -49,13 +49,20 @@ addresses, or code and data from employers or clients.
 - Consent first: explicit routines, reminders, and external messages still need a person's request or an accepted
   suggestion. "Read for me" (`credential.watched`) is standing consent for `src/intake/` to read that account,
   retain useful context and infer future checks. A useful development adds a visible source message and files to the
-  existing subject chat, including an existing matching shared family chat; a new matter and silent filing stay in
-  the person's private topics. Golem is the
-  person's second brain, not their worker: no source starts an agent, and an agent does research, analysis, or a draft
-  only when a person asks. An urgent development is posted at once. The others wait for the person's one morning
+  existing subject chat, including an existing matching shared chat that the person takes part in
+  (`chat_participant`: they started it, wrote in it, or allowed it); a new matter and silent filing stay in
+  the person's private topics. An agent's work leaves a private chat for a chat or a topic that others see only after
+  its person allows it in the chat (`allowShared` in `src/chats/chats.ts`), once for each chat. A chat holds one
+  matter (`SAME_MATTER`): who may see it comes before what it is about. Golem is the
+  person's second brain, with three mandates. Track is the default: no source starts an agent, and an agent does
+  research, analysis, or a draft only when a person asks. Prepare is a topic's standing request (`topic.prepare`,
+  the `prepare_topic` tool): there an ask of the morning review starts the chat's agent on its next step, which it
+  never sends. Act always waits for an approval. An urgent development is posted at once. The others wait for the person's one morning
   review in the 08:00 hour, which groups them by matter, posts one message to each chat with what it asks of the
-  person, keeps a check of each ask that the morning summary nudges every 2 days until it is handled or the person
-  says it is done, rejected, or someone else's, and sends the person one summary with a notification. Another notification needs a separate supported reason and a fresh
+  person, keeps one ask for each chat, which only the morning plan writes, and sends the person one summary with a
+  notification. The morning summary nudges an ask every 2 days, at most 3 times and not after its due date, until it
+  is handled or the person says it is done, rejected, or someone else's; then the ask waits in Following until its
+  chat has news. Another notification needs a separate supported reason and a fresh
   source check; useful answers alone never notify. No separate worker chat is made. Bounded batches and subject-scoped recall reach the
   configured model provider. Silent filing starts no agent turn and sends no push.
 - Every workspace read and write goes through `Workspaces.requireMember`; answer `404` to non-members.

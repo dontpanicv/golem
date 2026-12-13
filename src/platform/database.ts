@@ -613,6 +613,13 @@ const migrations = [
   DROP INDEX place_name;
   CREATE UNIQUE INDEX place_name ON place (workspace_id, owner_id, name COLLATE NOCASE) WHERE osm_id IS NULL;
   CREATE UNIQUE INDEX place_point_of_interest ON place (workspace_id, owner_id, osm_id) WHERE osm_id IS NOT NULL;`,
+  // intake: an ask counts its nudges. chats: who takes part in a chat, which is their consent to file there.
+  // reminders: the chats, sources, and files a reminder is about. topics: Golem prepares the next step unasked.
+  `ALTER TABLE intake_check ADD COLUMN nudge_count INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE chat_participant (chat_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (chat_id, user_id)) WITHOUT ROWID;
+  INSERT INTO chat_participant SELECT id, created_by FROM chat WHERE orchestrator = 0;
+  ALTER TABLE reminder ADD COLUMN sources TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE topic ADD COLUMN prepare INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function openDatabase(path: string): Database {

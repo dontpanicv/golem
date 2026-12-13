@@ -120,7 +120,17 @@ test("without a model plan every matter keeps its summary line and no nudge clos
 test("a morning plan leaves out a matter without updates, as Golem lists the nudges itself", () => {
   const due = {
     ...input,
-    nudges: [{ id: "n", chatId: "chat", text: "Reply", sourceIds: [] }],
+    nudges: [
+      {
+        id: "n",
+        chatId: "chat",
+        text: "Reply",
+        sourceIds: [],
+        since: "",
+        due: null,
+        nudged: 0,
+      },
+    ],
   };
   const checked = validateMorningPlan(
     plan([matter(), matter({ updates: [], title: "Reply" })]),
@@ -133,7 +143,17 @@ test("a morning plan leaves out a matter without updates, as Golem lists the nud
 test("a morning plan closes only a nudge that is due, as resolved or stopped", () => {
   const due = {
     ...input,
-    nudges: [{ id: "n", chatId: null, text: "Reply", sourceIds: [] }],
+    nudges: [
+      {
+        id: "n",
+        chatId: null,
+        text: "Reply",
+        sourceIds: [],
+        since: "",
+        due: null,
+        nudged: 0,
+      },
+    ],
   };
   const closed = (id: string, state: string) =>
     ({

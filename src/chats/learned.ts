@@ -17,6 +17,12 @@ const TRIES = 3;
 /** The entries that people removed, which a review sees so that it does not learn them again. */
 const REMOVED = 20;
 
+/** The kinds of automation that a review may suggest, and how it writes one. */
+const AUTOMATIONS = `- A routine: work on a schedule, as a cron expression in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}, in a topic, with instructions in plain words for the agent of each run, which says when to stay quiet.
+- A reminder: one time, as a local ISO date and time with its UTC offset, later than now.`;
+const SUGGESTION =
+  '{"kind": "routine", "person": "<name>", "name": "<short name>", "schedule": "<cron>", "instructions": "<what to do>", "topic": "<topic name>"}, {"kind": "reminder", "person": "<name>", "text": "<what to remind>", "at": "<local ISO time with offset>"}';
+
 const SYSTEM = `You are the learning loop of Golem, a family assistant. After a chat is quiet, you read its new messages and keep two short lists that Golem reads before every answer, in every conversation:
 - "about": lasting facts about a person that will help in many later conversations on other subjects: who they are, where they work and what they do, the people in their life and how they relate to them (family, colleagues, co-founders, friends), the places they live and go to often, what they eat or cannot eat, health and needs that last, strong lasting preferences, and how they like answers.
 - "howto": how to do a task that comes back for this family in this place, which Golem had to find out: the steps, the shop, the account, the format they want, what failed and what worked.
@@ -34,12 +40,34 @@ Rules:
 - Write in the language of the people. Each entry is one short line of at most ${ENTRY_BYTES} bytes.
 
 You may also suggest an automation, but only when a person asked for the same thing more than once, said that something happens regularly, or said they must do something at a later time. Never suggest what <automations> already has or what a person declined. A suggestion is only a question to the person: Golem never makes it without them.
-- A routine: work on a schedule, as a cron expression in the time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}, in a topic, with instructions in plain words for the agent of each run, which says when to stay quiet.
-- A reminder: one time, as a local ISO date and time with its UTC offset, later than now.
+${AUTOMATIONS}
 
 Answer with one JSON object and nothing else, with only the keys you need:
-{"about": [{"person": "<name>", "text": "<fact>"}], "howto": ["<lesson>"], "change": [{"id": <id>, "text": "<new text>"}], "remove": [<id>], "suggest": [{"kind": "routine", "person": "<name>", "name": "<short name>", "schedule": "<cron>", "instructions": "<what to do>", "topic": "<topic name>"}, {"kind": "reminder", "person": "<name>", "text": "<what to remind>", "at": "<local ISO time with offset>"}]}
+{"about": [{"person": "<name>", "text": "<fact>"}], "howto": ["<lesson>"], "change": [{"id": <id>, "text": "<new text>"}], "remove": [<id>], "suggest": [${SUGGESTION}]}
 Answer {} when there is nothing to learn.`;
+
+const REPEATS = `You look for repeats in what one person of a family asked Golem, their assistant, in all their chats of the last two weeks. A review of one chat cannot see that a person asks for the same thing in several chats; you can.
+Suggest an automation only when the person asked for the same kind of thing on more than one day or in more than one chat, or said that something happens regularly. One request, and several messages about one matter, are not a repeat. Never suggest what <automations> already has or what the person declined. A suggestion is only a question to the person: Golem never makes it without them. Write in the language of the person.
+${AUTOMATIONS}
+
+Answer with one JSON object and nothing else: {"suggest": [${SUGGESTION}]}
+Answer {} when nothing repeats.`;
+
+/** The automations that a person's messages of the last weeks, from all their chats, show a repeat for. */
+export async function suggestRepeats(
+  input: Pick<ReviewInput, "people" | "automations" | "messages">,
+  summarize: Summarizer,
+  signal: AbortSignal
+): Promise<Suggestion[]> {
+  const answer = parse(
+    await summarize(
+      REPEATS,
+      `<automations>\n${input.automations}\n</automations>\n\n<messages>\n${input.messages.map((message) => `${new Date(message.time).toISOString().slice(0, 10)} ${message.author}: ${message.text}`).join("\n")}\n</messages>`,
+      signal
+    )
+  );
+  return answer ? suggestions(answer, input) : [];
+}
 
 /** What Golem learned: a fact about a person, or a how-to of a topic or of a person's orchestrator. */
 export interface LearnedItem {
@@ -498,7 +526,10 @@ function parse(answer: string): Answer | null {
 }
 
 /** The answer's suggestions for people who see the chat, with the fields each kind needs. */
-function suggestions(answer: Answer, input: ReviewInput): Suggestion[] {
+function suggestions(
+  answer: Answer,
+  input: Pick<ReviewInput, "people">
+): Suggestion[] {
   const people = new Map(
     input.people.map((person) => [person.name.toLowerCase(), person.id])
   );

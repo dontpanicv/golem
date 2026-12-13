@@ -49,7 +49,16 @@ export function reminderTools(
   const timeZone = Type.String({
     description: "IANA time zone of the recipient, such as Europe/Prague",
   });
-  const text = Type.String({ description: "What to remind the person about" });
+  const text = Type.String({
+    description:
+      "What to remind the person about, with what they need to act, such as a code or a link, when you know it",
+  });
+  const about = Type.Optional(
+    Type.Array(Type.String(), {
+      description:
+        "What it is about, as chat:<id>, source:<id> (an id of intake_read), or file:<id>. When the person names something known, such as the voucher or the list, find it first with recall and intake_read and give it here: the reminder then reads it and shows it",
+    })
+  );
   const reminder = Type.String({ description: "The reminder id" });
   const recipient = Type.Optional(
     Type.String({ description: "Name of a member of this workspace" })
@@ -143,6 +152,7 @@ export function reminderTools(
         "Schedule one reminder for one exact future date and time, or for when the recipient arrives at or leaves a place; their iPhone tells Golem. A place reminder can have a window: from, such as 'when I get to work on Monday', and until, when it fires anyway, such as 'next time I am at the shop this week'. 'At 18:00 if I am home, else when I get home' is arrive home from 18:00. Make one reminder for one request, with no helper reminders or chats. Use a routine for repeated work. Give the recipient's name when it is not the person who asked. For one specific public place that reminders_places does not have, such as one shop, use reminders_search_points_of_interest. Confirm the saved time or place in your answer.",
       parameters: Type.Object({
         text,
+        about,
         at,
         place,
         from,
@@ -170,6 +180,7 @@ export function reminderTools(
           recipientId,
           {
             text: args.text,
+            sources: args.about,
             timeZone: args.timeZone,
             ...whenOf(args, recipientId, asker?.id ?? null),
             createdBy: asker?.id ?? null,
@@ -237,6 +248,7 @@ export function reminderTools(
         "Remind the person who asks when they arrive at or leave one specific public place from reminders_search_points_of_interest; their phone tells Golem. It is only for their own reminder. Say the place's name and street in your answer.",
       parameters: Type.Object({
         text,
+        about,
         pointOfInterest: Type.String({
           description: "The id of a result of the search, such as W258949900",
         }),
@@ -267,6 +279,7 @@ export function reminderTools(
           asker.id,
           {
             text: args.text,
+            sources: args.about,
             timeZone: args.timeZone,
             ...atPlace(id, args),
             createdBy: asker.id,
@@ -302,6 +315,7 @@ export function reminderTools(
       parameters: Type.Object({
         reminder,
         text,
+        about,
         at,
         place,
         event,
@@ -329,6 +343,7 @@ export function reminderTools(
               text: describe(
                 reminders.update(workspaceId, actor, realm, id, {
                   text: input.text,
+                  sources: input.about,
                   timeZone: input.timeZone,
                   ...(keepsPlace
                     ? atPlace(current.id, {
@@ -381,6 +396,9 @@ function describe(reminder: Reminder): string {
       : `Due: ${local(reminder.dueAt, reminder.timeZone)} ${reminder.timeZone} (${new Date(reminder.dueAt).toISOString()})`,
     `Recipient: ${reminder.recipientId}`,
     `Chat: ${reminder.chatId}`,
+    ...(reminder.sources.length
+      ? [`About: ${reminder.sources.join(", ")}`]
+      : []),
     `Status: ${status}`,
   ].join("\n");
 }

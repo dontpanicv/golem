@@ -1,7 +1,10 @@
 import type { Database } from "bun:sqlite";
 import type { Assessment } from "./assess.ts";
 
-/** Stores the stated time separately from the next internal review. */
+/**
+ * Stores the stated time separately from the next internal review. It never changes an ask of the morning summary
+ * (`nudge_at` set): only a new matter of its chat writes or opens that again.
+ */
 export function saveCheck(
   database: Database,
   check: Assessment["checks"][number],
@@ -36,7 +39,7 @@ export function saveCheck(
   const explicitTime = statedTime ? 1 : 0;
   database
     .query(
-      "INSERT INTO intake_check(id,workspace_id,owner_id,chat_id,text,source_ids,explicit_time,check_at,next_review_at,revised_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET text=excluded.text,source_ids=excluded.source_ids,explicit_time=excluded.explicit_time,check_at=excluded.check_at,next_review_at=excluded.next_review_at,chat_id=coalesce(excluded.chat_id,intake_check.chat_id),revised_at=excluded.revised_at,state='open',notified_at=CASE WHEN check_at != excluded.check_at THEN NULL ELSE notified_at END WHERE intake_check.state != 'stopped'"
+      "INSERT INTO intake_check(id,workspace_id,owner_id,chat_id,text,source_ids,explicit_time,check_at,next_review_at,revised_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET text=excluded.text,source_ids=excluded.source_ids,explicit_time=excluded.explicit_time,check_at=excluded.check_at,next_review_at=excluded.next_review_at,chat_id=coalesce(excluded.chat_id,intake_check.chat_id),revised_at=excluded.revised_at,state='open',notified_at=CASE WHEN check_at != excluded.check_at THEN NULL ELSE notified_at END WHERE intake_check.state != 'stopped' AND intake_check.nudge_at IS NULL"
     )
     .run(
       scope.id,

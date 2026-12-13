@@ -47,6 +47,9 @@ interface CheckRow {
   check_at: number;
   next_review_at: number;
   notified_at: number | null;
+  revised_at: number;
+  nudge_at: number | null;
+  nudge_count: number;
 }
 export interface IntakeSourceStatus {
   id: string;
@@ -81,9 +84,16 @@ export class IntakeRecall {
     includeRecent = false
   ): Promise<AssessmentInput["chats"]> {
     this.workspaces.requireMember(workspaceId, owner);
+    // "Read for me" lets a source reach a shared chat only when its person takes part in that chat.
     const available = new Map(
       this.workspaces
         .chatsIn(workspaceId, owner.id)
+        .filter(
+          (chat) =>
+            chat.realm !== null ||
+            chat.id === subjectId ||
+            this.workspaces.inChat(chat.id, owner.id)
+        )
         .map((chat) => [chat.id, chat])
     );
     const ids = new Set<string>();
@@ -115,7 +125,7 @@ export class IntakeRecall {
       .slice(0, 24);
     const budget = Math.min(
       2400,
-      Math.floor(6000 / Math.max(1, candidates.length))
+      Math.floor(24_000 / Math.max(1, candidates.length))
     );
     const result: AssessmentInput["chats"] = [];
     for (const chat of candidates) {
@@ -125,13 +135,14 @@ export class IntakeRecall {
           "SELECT summary FROM intake_context WHERE workspace_id=? AND owner_id=? AND chat_id=?"
         )
         .get(workspaceId, owner.id, chat.id) as { summary: string } | null;
+      // The state of the matter comes first, so the budget never cuts it.
       const context = [
+        known ? `State of the matter: ${known.summary.slice(0, 1200)}` : "",
         "Latest messages first:",
         ...state.messages
           .slice(-4)
           .toReversed()
           .map((message) => `${message.author}: ${message.text.slice(0, 600)}`),
-        known ? `Prior source summary: ${known.summary.slice(0, 600)}` : "",
       ]
         .join("\n")
         .slice(0, budget);
@@ -309,6 +320,49 @@ export class IntakeRecall {
   }
 
   /**
+   * Adds to `evidence` what the sources say about each ask since its text began, the owner's own messages first: a
+   * reply in another conversation or a busy group chat shows there that the ask is handled. Each ask has its own
+   * limit, so one ask cannot take the place of another's.
+   */
+  askEvidence(
+    workspaceId: string,
+    owner: User,
+    asks: FutureCheck[],
+    evidence: Evidence[]
+  ): Evidence[] {
+    const result = new Map(evidence.map((item) => [item.id, item]));
+    for (const ask of asks) {
+      const words = [
+        ...new Set(ask.text.match(/[\p{L}\p{N}@.]{4,}/gu) ?? []),
+      ].slice(0, 24);
+      if (!(ask.ask && words.length)) {
+        continue;
+      }
+      const rows = this.database
+        .query(
+          "SELECT i.* FROM intake_fts f JOIN intake_item i ON i.rowid=f.rowid WHERE intake_fts MATCH ? AND i.superseded_at IS NULL AND i.deleted_at IS NULL AND i.workspace_id=? AND i.owner_id=? AND i.at>? ORDER BY json_extract(i.payload,'$.fromOwner') DESC,bm25(intake_fts) LIMIT 3"
+        )
+        .all(
+          words.map((word) => `"${word.replaceAll('"', '""')}"`).join(" OR "),
+          workspaceId,
+          owner.id,
+          ask.ask.since
+        ) as ItemRow[];
+      for (const item of this.evidence(
+        this.visible(workspaceId, owner, rows)
+      )) {
+        if (!result.has(item.id)) {
+          result.set(item.id, {
+            ...item,
+            text: item.text.slice(0, LATER_MESSAGE_CHARS),
+          });
+        }
+      }
+    }
+    return [...result.values()].sort((a, b) => a.at - b.at);
+  }
+
+  /**
    * What each conversation said after its earliest given source: the newest messages of the owner and of the others,
    * so a reply shows that a request is handled. Each conversation has its own limit, as a busy chat must not hide the
    * answer in another.
@@ -435,6 +489,15 @@ export class IntakeRecall {
         deadlineAt: row.explicit_time ? row.check_at : null,
         reviewAt: row.next_review_at,
         notifiedAt: row.notified_at,
+        ...(row.nudge_at === null
+          ? {}
+          : {
+              ask: {
+                since: row.revised_at,
+                due: row.explicit_time ? row.check_at : null,
+                nudged: row.nudge_count,
+              },
+            }),
       }));
   }
 
@@ -464,7 +527,7 @@ export class IntakeRecall {
     };
   }
 
-  /** The person's visible observations that match `query`, best first, or else the newest. */
+  /** The person's visible observations that match `query`, those that it names by id first, or else the newest. */
   items(workspaceId: string, owner: User, query: string, limit: number) {
     this.workspaces.requireMember(workspaceId, owner);
     const terms = (query.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 32);
@@ -480,7 +543,19 @@ export class IntakeRecall {
             "SELECT * FROM intake_item WHERE superseded_at IS NULL AND deleted_at IS NULL AND workspace_id=? AND owner_id=? ORDER BY at DESC LIMIT ?"
           )
           .all(workspaceId, owner.id, limit) as ItemRow[]);
-    return this.visible(workspaceId, owner, rows);
+    // A reminder names its sources by id, so a query with a source id gives that source first.
+    const ids = terms.filter((term) => /^[0-9a-f]{64}$/.test(term));
+    const named = ids.length
+      ? (this.database
+          .query(
+            `SELECT * FROM intake_item WHERE id IN (${ids.map(() => "?").join(",")}) AND workspace_id=? AND owner_id=?`
+          )
+          .all(...ids, workspaceId, owner.id) as ItemRow[])
+      : [];
+    return this.visible(workspaceId, owner, [
+      ...named,
+      ...rows.filter((row) => !ids.includes(row.id)),
+    ]);
   }
 
   /** Each account that the person lets Golem read: how far Golem read it, its error, and how much it keeps. */

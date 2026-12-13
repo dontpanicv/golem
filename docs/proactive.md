@@ -32,7 +32,8 @@ They do not need to maintain a task list or set a routine for each expected repl
    unless a follow-up helps. A stated calendar-day period keeps the local wall time across a clock change.
 6. **Confirm the destination and review.** Before creating a new discussion, Golem reads the relevant sources again
    and the judge checks whether the queued review still helps. It can suppress a handled matter or reuse an existing
-   chat with a different title or source conversation. Recent chats and their summaries include destinations made
+   chat with a different title or source conversation. A shared chat is a candidate only when the person takes
+   part in it: they started it, wrote in it, or allowed an agent's work into it. Recent chats and their summaries include destinations made
    earlier in the same batch. Only a confirmed useful review creates a subject chat, and only in one of the
    person's own private topics, or a new private topic and its first chat when none fits; a topic that others
    see is never offered for a new matter, and silent filing stays in the person's private topics too. This decision needs no person approval. Related queued updates
@@ -48,9 +49,16 @@ They do not need to maintain a task list or set a routine for each expected repl
    source files in its chat, which says what changed, what it asks of the owner or of whom, and any stated
    deadline; no agent starts on it. The plan never analyses further or drafts. A matter that needs something of the
    owner gets a check: a literal request, a reported problem, someone who waits for them, an unsolved failure or
-   decision, or their own unfinished matter; when the plan is not sure, it keeps the ask. The morning summary nudges the check every 2 days. The same plan first reads each due
-   nudge against the newest sources and the person's pending reminders, and closes it only with clear evidence that it is handled, or that a reminder
-   covers it or it is someone else's. The owner can also say it is done, rejected, or someone else's (handled or stop in Following, or `intake_update`). Then the person's own Golem chat gets one
+   decision, or their own unfinished matter; when the plan is not sure, it keeps the ask. A chat has one ask, and only
+   the morning plan writes it: the ask of a new matter takes the place of the chat's earlier one, and an assessment
+   can only resolve an ask or make its nudges wait until a time. The morning summary nudges the ask every 2 days, at
+   most 3 times and not after its due date, with at most 8 nudge lines and a count of the rest; then the ask waits in
+   Following until its chat has news. A chat with a new matter that morning, and a chat that a pending reminder is
+   about, get no nudge line. The lines of the summary have numbers, so the person answers "3 done, 5 drop it". The same plan first reads each due
+   nudge against the newest sources, the newest messages about it since Golem started to follow it, and the person's pending reminders, and closes it with evidence that it is handled, that its event or deadline is past, or that a reminder
+   covers it or it is someone else's. Each morning records its counts (`morning.metrics` in the audit: matters, nudged, waiting, asks, quiet).
+   In a topic with Prepare (`prepare_topic`), a matter with an ask also gives the chat's agent its next step, such as
+   the research or a draft, for at most 5 asks of one review; the agent never sends it, and its answer notifies nobody. The owner can also say it is done, rejected, or someone else's (handled or stop in Following, or `intake_update`). Then the person's own Golem chat gets one
    summary with a link to each chat with an ask or a deadline, and a notification; a matter with neither stays in its chat. A plan that leaves an update out or names a chat or
    topic that was not given changes nothing, and the review is tried again after 15 minutes, then 30. After two
    failed plans, each update goes alone to its chat without a plan. A failing review has its own back-off, so the

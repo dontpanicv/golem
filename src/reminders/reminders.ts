@@ -14,6 +14,11 @@ export interface Reminder {
   /** The person who asked for the reminder or last changed it; its turn runs as them. */
   readonly createdBy: string | null;
   readonly text: string;
+  /**
+   * What the reminder is about, as `chat:<id>`, `source:<id>`, and `file:<id>`: its turn reads them and gives the
+   * person what they need to act. Empty when it is about nothing that Golem keeps.
+   */
+  readonly sources: readonly string[];
   /** When it is due; for a reminder at a place, when it was made, until the iPhone reports the event. */
   readonly dueAt: number;
   readonly timeZone: string;
@@ -52,6 +57,8 @@ export interface ReminderInput {
     readonly until?: string;
   };
   readonly timeZone: string;
+  /** What it is about; see `Reminder.sources`. An update without it keeps what the reminder has. */
+  readonly sources?: readonly string[];
   /** The person who asks, or null for the agent alone. */
   readonly createdBy: string | null;
 }
@@ -76,7 +83,8 @@ type ReminderPlaces = Pick<
   | "usable"
 >;
 
-interface ReminderRow extends Omit<Reminder, "place"> {
+interface ReminderRow extends Omit<Reminder, "place" | "sources"> {
+  readonly sources: string;
   readonly placeId: string | null;
   readonly placeEvent: PlaceEvent | null;
 }
@@ -141,7 +149,7 @@ export class Reminders {
     const when = this.when(workspaceId, recipientId, input, now);
     this.database
       .query(
-        "INSERT OR IGNORE INTO reminder (id, workspace_id, chat_id, recipient_id, created_by, text, due_at, time_zone, next_attempt_at, place_id, place_event, triggered_at, not_before, not_after, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT OR IGNORE INTO reminder (id, workspace_id, chat_id, recipient_id, created_by, text, due_at, time_zone, next_attempt_at, place_id, place_event, triggered_at, not_before, not_after, sources, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       )
       .run(
         input.id,
@@ -158,6 +166,7 @@ export class Reminders {
         when.triggeredAt,
         when.notBefore,
         when.notAfter,
+        JSON.stringify(sourcesOf(input.sources ?? [])),
         now,
         now
       );
@@ -222,7 +231,7 @@ export class Reminders {
     const when = this.when(workspaceId, reminder.recipientId, input, now);
     this.database
       .query(
-        "UPDATE reminder SET text = ?, created_by = ?, due_at = ?, time_zone = ?, next_attempt_at = ?, place_id = ?, place_event = ?, triggered_at = ?, not_before = ?, not_after = ?, attempts = 0, last_error = NULL, updated_at = ? WHERE id = ? AND workspace_id = ?"
+        "UPDATE reminder SET text = ?, created_by = ?, due_at = ?, time_zone = ?, next_attempt_at = ?, place_id = ?, place_event = ?, triggered_at = ?, not_before = ?, not_after = ?, sources = ?, attempts = 0, last_error = NULL, updated_at = ? WHERE id = ? AND workspace_id = ?"
       )
       .run(
         required(input.text, "Reminder"),
@@ -235,6 +244,7 @@ export class Reminders {
         when.triggeredAt,
         when.notBefore,
         when.notAfter,
+        JSON.stringify(sourcesOf(input.sources ?? reminder.sources)),
         now,
         id,
         workspaceId
@@ -353,7 +363,7 @@ export class Reminders {
       // A QUIET answer is a reminder done: nothing needs the person now, and a retry would ask the agent again.
       await this.chats.instruct(
         chat,
-        `${occasion(reminder, member.name)} It is now ${new Date(now).toISOString()}. Remind ${member.name} (member ${member.userId}): ${reminder.text}. When it names matters that Golem follows, read intake_read first and leave out what is already handled. Answer in this chat.`,
+        `${occasion(reminder, member.name)} It is now ${new Date(now).toISOString()}. Remind ${member.name} (member ${member.userId}): ${reminder.text}. ${reminder.sources.length ? `It is about ${reminder.sources.join(", ")}: read each first, a chat with read_chat, a source with intake_read, and a file with read_file. ` : ""}Give ${member.name} what they need to act now, such as a code, a link, a list, or a draft, only from these and from what recall or intake_read give about it; when they give nothing more, say only the reminder. When it names matters that Golem follows, read intake_read first and leave out what is already handled. Answer in this chat.`,
         `reminder:${reminder.id}:${reminder.attempts}`,
         [reminder.recipientId],
         // The turn is the asker's, with their own integrations: the text is theirs, not the recipient's.
@@ -484,6 +494,7 @@ export class Reminders {
     const place = placeId ? this.places.find(row.workspaceId, placeId) : null;
     return {
       ...row,
+      sources: JSON.parse(row.sources) as string[],
       place: place
         ? {
             id: place.id,
@@ -530,7 +541,19 @@ function occasion(reminder: Reminder, name: string): string {
 }
 
 const COLUMNS =
-  "id, workspace_id AS workspaceId, chat_id AS chatId, recipient_id AS recipientId, created_by AS createdBy, text, due_at AS dueAt, time_zone AS timeZone, place_id AS placeId, place_event AS placeEvent, triggered_at AS triggeredAt, not_before AS notBefore, not_after AS notAfter, attempts, next_attempt_at AS nextAttemptAt, last_error AS lastError, delivered_at AS deliveredAt, cancelled_at AS cancelledAt";
+  "id, workspace_id AS workspaceId, chat_id AS chatId, recipient_id AS recipientId, created_by AS createdBy, text, due_at AS dueAt, time_zone AS timeZone, place_id AS placeId, place_event AS placeEvent, triggered_at AS triggeredAt, not_before AS notBefore, not_after AS notAfter, attempts, next_attempt_at AS nextAttemptAt, last_error AS lastError, delivered_at AS deliveredAt, cancelled_at AS cancelledAt, sources";
+
+/** The references of a reminder, each once; throws for one that is not `chat:`, `source:`, or `file:` with an id. */
+function sourcesOf(sources: readonly string[]): string[] {
+  for (const source of sources) {
+    if (!/^(chat|source|file):[\w-]+$/.test(source)) {
+      throw new Error(
+        `Write each source as chat:<id>, source:<id>, or file:<id>, not ${source}.`
+      );
+    }
+  }
+  return [...new Set(sources)];
+}
 
 /** The UTC time of `at`, a local time with its offset in `timeZone`; throws when it is wrong or not in the future. */
 export function dueTime(at: string, timeZone: string, now: number): number {

@@ -543,6 +543,10 @@ function chatsOver(dataDirectory: string, llm: Llm) {
     setTopicIcon: () => undefined,
     factsOf: () => "",
     touchChat: () => undefined,
+    joinChat: () => undefined,
+    inChat: () => false,
+    prepares: () => false,
+    setTopicPrepare: () => undefined,
     setChatSettled: () => {
       throw new Error("No settling here");
     },

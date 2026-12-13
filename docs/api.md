@@ -250,6 +250,7 @@ type Reminder = {
 	triggeredAt: number | null; // when the person arrived at or left the place of a reminder at a place, as their iPhone reported
 	notBefore: number | null; // a reminder at a place fires only from this time; if the person is already there for an arrival, it fires then
 	notAfter: number | null; // a reminder at a place fires at this time anyway when its event has not come
+	sources: string[]; // what it is about, as `chat:<id>`, `source:<id>` (an intake source), or `file:<id>`; its agent reads each before it reminds
 	deliveredAt: number | null;
 	cancelledAt: number | null;
 };
@@ -353,7 +354,9 @@ topic, or of the person in their orchestrator. An entry from a private topic or 
 person's realm. Every agent reads the entries that its realm sees before each answer, after the family's facts, and
 the facts that people wrote win. The review can also suggest a routine or a reminder to a person who wrote in the
 chat, when they asked for the same thing more than once or named a regular or later time: see Agenda. Reviews read
-only messages after the first start of the version that has them.
+only messages after the first start of the version that has them. A review sees one chat, so once a week (Sunday) a
+second pass reads each person's own messages of the last two weeks from all their chats, and suggests an automation
+for what they asked for more than once; the suggestion is of their own chat.
 
 Each topic has a brief, which the model writes again from the new messages of the topic's chats when they are
 quiet for 10 minutes or settled, and the topic's summary with it. Every chat of the topic reads the brief and the
@@ -548,6 +551,9 @@ and `reminders_cancel`. A reminder belongs to that workspace and its source chat
 its saved UTC time is due, or when Golem starts again after that time. Its turn is for the person who asked for it or
 last changed it, not for its recipient; a reminder from before this rule uses only the shared credentials.
 Agents make and change reminders; a person sees their pending ones in Upcoming and cancels one there.
+A reminder keeps what it is about (`about` of the tools, `sources` of a `Reminder`): the chats, intake sources, and
+files that its agent reads when it fires, so the person gets the code, the link, or the list with the reminder, and
+never only its words. The morning summary does not nudge the ask of a chat that a pending reminder is about.
 
 A reminder at a place has a place and `arrive` or `leave` in place of a time. The place must be one that its recipient
 and the person who asks both use. It is due once the recipient crosses the circle for its event after it was made, also
@@ -597,7 +603,8 @@ topics. If none fits, Golem creates a private topic and its first chat. Invitati
 Topic names cover lasting subjects; chat titles name specific matters. The normal agent can search connected
 accounts for older related sources. No background worker chat is made. Nonurgent developments wait for the person's morning
 review in the 08:00 Europe/Prague hour: one plan groups them by matter, drops what is handled or stale, posts one
-message to each chat with what it asks of the person, nudges each open ask that is still unsolved every 2 days in the morning summary, and
+message to each chat with what it asks of the person, keeps one ask for each chat, nudges it every 2 days in the
+morning summary (at most 3 times and not after its due date; then it waits in Following until its chat has news), and
 sends one summary of the matters with an ask or a deadline to the person's own chat with a notification (see `docs/proactive.md`). One urgent delivery group belongs to one person and one subject chat. Stable request ids
 prevent duplicate review messages, runs, and notices. A resolved check cancels queued reviews. A `QUIET` answer sends
 no notice and does not mark an internal check as already notified. The judge separately proposes a notification with
@@ -792,6 +799,12 @@ Errors other than `401`, `204`, and `404` have the body `{ error: string }`.
 - A connector tool that acts as a person, such as `google_mail_send`, `google_mail_send_draft`,
   `whatsapp_send`, `whatsapp_send_file`, or a `google_calendar_*_event` call with `notify`, waits for an approval before every call, which shows what it sends: from the person who added the credential that it uses while
   they are a member, else from the turn's person. `"turn"` allows only that call. A routine's script cannot call it.
+- What an agent takes from a private chat (a person's own chat or a chat of their private topic) to a place that
+  others see waits for an approval from that person: `start_chat` in a shared topic, `send_to_chat` to a shared chat
+  that the person takes no part in, `move_chat` of a private chat to a shared topic, and `save_file` with a shared
+  `topic`. The approval names who can see it. A person takes part in a chat that they started, wrote in, or allowed,
+  so each shared chat asks once. `send_to_chat` to a settled chat needs `reopen`, which is only for work that
+  continues that chat's matter.
 - Agents reach public addresses only: the browser and `save_file` go through Golem's egress proxy, which refuses
   loopback, private, link-local, and other non-public addresses after each DNS answer and redirect. Each person of a
   chat has a browser of their own, with their own logins.

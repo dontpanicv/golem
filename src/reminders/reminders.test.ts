@@ -76,17 +76,19 @@ function setup(
     | "chatsIn"
   >;
   const calls: string[] = [];
+  const texts: string[] = [];
   const requesters: (string | null)[] = [];
   const asking = { requester };
   const chats = {
     instruct: async (
       _chat: unknown,
-      _text: string,
+      text: string,
       requestId: string,
       _notify: unknown,
       requesterId: string | null
     ) => {
       calls.push(requestId);
+      texts.push(text);
       requesters.push(requesterId);
       return answer(requestId);
     },
@@ -117,6 +119,7 @@ function setup(
     places,
     reminders: new Reminders(database, workspaces, chats, places),
     calls,
+    texts,
     requesters,
     asking,
   };
@@ -265,6 +268,28 @@ test("the agent tool creates a workspace reminder for the person who asked", asy
     text: "Review the new document",
     cancelledAt: expect.any(Number),
   });
+  database.close();
+});
+
+test("a reminder keeps what it is about, and gives it to the agent that reminds", async () => {
+  const { database, reminders, texts } = setup();
+  const tool = reminders
+    .tools("home")
+    .find((candidate) => candidate.name === "reminders_create")!;
+  const create = (about: string[]) =>
+    tool.execute(
+      { text: "Use the voucher", about, ...time },
+      { conversationId: 1, taskId: 3 } as never,
+      {} as never
+    );
+  await expect(create(["the voucher mail"])).rejects.toThrow();
+  await create(["source:mail-1", "chat:shop"]);
+  const [reminder] = reminders.list("home", alice, null);
+  expect(reminder!.sources).toEqual(["source:mail-1", "chat:shop"]);
+  await Promise.all(reminders.tick(reminder!.dueAt));
+  expect(texts[0]).toContain(
+    "It is about source:mail-1, chat:shop: read each first"
+  );
   database.close();
 });
 
