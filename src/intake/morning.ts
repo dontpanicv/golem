@@ -1,12 +1,11 @@
 import { SAME_MATTER } from "../chats/chats.ts";
-import {
-  type AssessmentInput,
-  type Evidence,
-  type FutureCheck,
-  KNOWLEDGE_RULES,
-  type Knowledge,
-  pragueTime,
+import type {
+  AssessmentInput,
+  Evidence,
+  FutureCheck,
+  Knowledge,
 } from "./assess.ts";
+import { KNOWLEDGE_RULES, pragueTime } from "./assess.ts";
 
 /** What the morning review knows for one person: every update that waited for it, and where they could go. */
 export interface MorningInput {

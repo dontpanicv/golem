@@ -1,5 +1,6 @@
-import { type TSchema, Type } from "@earendil-works/pi-ai";
 import { defineTool } from "@earendil-works/pi-durable";
+import type { TSchema } from "typebox";
+import { Type } from "typebox";
 import type { Chats } from "../chats/chats.ts";
 import type { Phone } from "./phone.ts";
 

@@ -1,6 +1,6 @@
-import { Type } from "@earendil-works/pi-ai";
 import { defineTool } from "@earendil-works/pi-durable";
 import { randomUUIDv5 } from "bun";
+import { Type } from "typebox";
 import type { Chats } from "../chats/chats.ts";
 import type { Workspaces } from "../workspaces/workspaces.ts";
 import type { FeedbackReports } from "./feedback.ts";

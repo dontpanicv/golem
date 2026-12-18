@@ -1,11 +1,11 @@
 import type { Context } from "@earendil-works/chord/context";
-import { Type } from "@earendil-works/pi-ai";
-import {
-  type ConversationId,
-  defineTool,
-  type PromptSection,
-  type ToolExecutionResult,
+import type {
+  ConversationId,
+  PromptSection,
+  ToolExecutionResult,
 } from "@earendil-works/pi-durable";
+import { defineTool } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
 import type { HandsConnection, Machine, Reply } from "./connection.ts";
 import type { Hands, RequesterOf } from "./hands.ts";
 

@@ -1,6 +1,7 @@
-import { Type } from "@earendil-works/pi-ai";
-import { type ConversationId, defineTool } from "@earendil-works/pi-durable";
+import type { ConversationId } from "@earendil-works/pi-durable";
+import { defineTool } from "@earendil-works/pi-durable";
 import { randomUUIDv5 } from "bun";
+import { Type } from "typebox";
 import type {
   Routine,
   RoutineChats,

@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import type { Connector } from "./integrations.ts";
 
 /** How long one call to Home Assistant may take. */

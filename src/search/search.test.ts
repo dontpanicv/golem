@@ -9,19 +9,16 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { HttpRouter } from "effect/http";
-import { type App, closeApp, createApp } from "../app/app.ts";
+import type { App } from "../app/app.ts";
+import { closeApp, createApp } from "../app/app.ts";
 import { routes } from "../app/http.ts";
 import { allRoutes } from "../app/routes.ts";
 import type { User } from "../platform/auth.ts";
 import { Secrets } from "../platform/secrets.ts";
 import type { Embedder } from "./embedder.ts";
 import { cardWords } from "./search.ts";
-import {
-  chunk,
-  isProse,
-  type Segment,
-  WorkspaceIndex,
-} from "./workspace-index.ts";
+import type { Segment } from "./workspace-index.ts";
+import { chunk, isProse, WorkspaceIndex } from "./workspace-index.ts";
 
 /** Every source is visible: these tests check ranking, not who sees what. */
 const all = () => true;

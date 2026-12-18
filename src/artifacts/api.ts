@@ -1,5 +1,6 @@
 import { api } from "../app/api.ts";
-import { json, type Route } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { json } from "../app/http.ts";
 
 /**
  * The artifacts of a topic, and those of the person's orchestrator, for the iOS app. Agents make and change them; people open them,

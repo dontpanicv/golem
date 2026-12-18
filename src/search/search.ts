@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
+import type { FSWatcher } from "node:fs";
+import { mkdirSync, statSync, watch } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Artifacts } from "../artifacts/artifacts.ts";
@@ -7,20 +8,12 @@ import type { Chats } from "../chats/chats.ts";
 import { HttpError } from "../platform/errors.ts";
 import { htmlText } from "../platform/html.ts";
 import type { Realm, Workspaces } from "../workspaces/workspaces.ts";
-import { documentPrompt, type Embedder, queryPrompt } from "./embedder.ts";
-import {
-  type ExtractedSegment,
-  type Extraction,
-  extract,
-  isIgnored,
-} from "./extract.ts";
-import {
-  chunk,
-  type SearchKind,
-  type SearchResult,
-  type Segment,
-  WorkspaceIndex,
-} from "./workspace-index.ts";
+import type { Embedder } from "./embedder.ts";
+import { documentPrompt, queryPrompt } from "./embedder.ts";
+import type { ExtractedSegment, Extraction } from "./extract.ts";
+import { extract, isIgnored } from "./extract.ts";
+import type { SearchKind, SearchResult, Segment } from "./workspace-index.ts";
+import { chunk, WorkspaceIndex } from "./workspace-index.ts";
 
 /** Folders of a workspace that are indexed, and what their files are. Topic files are found per topic. */
 const FOLDERS: readonly { folder: string; kind: SearchKind }[] = [

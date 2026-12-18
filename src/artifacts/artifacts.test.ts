@@ -2,12 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Context, Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import type { JsonObject } from "@earendil-works/pi-durable";
-import {
-  scriptCall,
-  startTestApp,
-  type TestApp,
-  until,
-} from "../../test/harness.ts";
+import type { TestApp } from "../../test/harness.ts";
+import { scriptCall, startTestApp, until } from "../../test/harness.ts";
 import type { User } from "../platform/auth.ts";
 import type { ChatRef, ChatSummary } from "../workspaces/workspaces.ts";
 import type { Artifact } from "./artifacts.ts";

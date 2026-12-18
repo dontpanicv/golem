@@ -34,6 +34,8 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    // As in src/tls.rs: hands uses ring, whose provider rustls deprecates.
+    #[allow(deprecated)]
     Arc::new(rustls::crypto::ring::default_provider())
 }
 

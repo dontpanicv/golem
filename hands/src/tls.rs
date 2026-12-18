@@ -45,6 +45,8 @@ pub fn random<const N: usize>() -> [u8; N] {
 }
 
 pub fn provider() -> Arc<CryptoProvider> {
+    // ring stays the only provider (Cargo.toml); rustls deprecates it because ring has no post-quantum key exchange.
+    #[allow(deprecated)]
     Arc::new(rustls::crypto::ring::default_provider())
 }
 

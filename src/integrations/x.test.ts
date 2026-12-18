@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ITweet } from "rettiwt-api";
-import { type XClient, xConnector } from "./x.ts";
+import type { XClient } from "./x.ts";
+import { xConnector } from "./x.ts";
 
 function tweet(id: string, more: Partial<ITweet> = {}): ITweet {
   return {

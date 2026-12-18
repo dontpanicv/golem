@@ -1,4 +1,5 @@
-import { json, type Route, withCookies } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { json, withCookies } from "../app/http.ts";
 
 const APP_SIGN_IN = "golem_app_sign_in";
 /** Where a sign-in of the iOS app ends, on this server's https address. */

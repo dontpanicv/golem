@@ -1,23 +1,16 @@
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Button, Empty } from "./components.tsx";
+import type { FileKind } from "./file-kind.ts";
 import {
   COLUMN_LIMIT,
   decodeText,
   dispositionName,
   extension,
-  type FileKind,
   fileKind,
   imageType,
   parseDelimited,
@@ -475,8 +468,8 @@ function Document({ bytes, file }: { bytes: ArrayBuffer; file: Named }) {
       // docx-preview empties both containers first, so they are not the page's own head and body.
       await renderAsync(
         bytes,
-        page.getElementById("document")!,
-        page.getElementById("styles")!,
+        page.querySelector("#document")!,
+        page.querySelector("#styles")!,
         {
           renderAltChunks: false,
         }

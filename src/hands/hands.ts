@@ -13,15 +13,12 @@ import type { ConversationId } from "@earendil-works/pi-durable";
 import type { User } from "../platform/auth.ts";
 import { isLocal } from "../platform/egress.ts";
 import { HttpError, notFound } from "../platform/errors.ts";
-import { program, type Requirement } from "../platform/requirements.ts";
+import type { Requirement } from "../platform/requirements.ts";
+import { program } from "../platform/requirements.ts";
 import type { Secrets } from "../platform/secrets.ts";
 import type { Workspaces } from "../workspaces/workspaces.ts";
-import {
-  HandsConnection,
-  HandsError,
-  type Identity,
-  type Machine,
-} from "./connection.ts";
+import type { Identity, Machine } from "./connection.ts";
+import { HandsConnection, HandsError } from "./connection.ts";
 import {
   fileToMachine,
   handsSection,

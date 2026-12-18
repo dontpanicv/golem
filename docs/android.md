@@ -14,7 +14,7 @@ install it on your family's phones; it is not in Google Play.
 
 ```sh
 brew install openjdk@17 android-commandlinetools
-sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
 ```
 
 ## Build and install

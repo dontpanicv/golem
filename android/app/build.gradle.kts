@@ -17,7 +17,9 @@ val keystore = Properties().apply {
 
 android {
     namespace = "dev.golem"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = local.getProperty("golem.applicationId") ?: "dev.golem.android"

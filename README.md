@@ -100,9 +100,9 @@ return { events, lightsOn: lights.filter((light) => light.state === "on").length
 ```
 
 The namespaces are `hands_` (machines), `artifacts_`, `browser_`, `routines_`, `reminders_`, and one for each
-connected integration, such as `google_` or `home_assistant_`. The agent finds tools with `describeNamespace()` and
-`searchTools()`, so the prompt does not list hundreds of tools. One script can call many tools and return only what
-matters, which keeps the context small.
+connected integration, such as `google_` or `home_assistant_`. The agent finds tools with `api()`, so the prompt
+does not list hundreds of tools. One script can call many tools and return only what matters, which keeps the
+context small.
 
 ### Hands and machines
 

@@ -7,7 +7,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Static, type TSchema, Type } from "@earendil-works/pi-ai";
+import type { Static, TSchema } from "typebox";
+import { Type } from "typebox";
 import { htmlText } from "../platform/html.ts";
 import type {
   Connector,

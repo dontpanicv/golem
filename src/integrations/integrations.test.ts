@@ -1,21 +1,19 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmod, exists } from "node:fs/promises";
 import { join } from "node:path";
-import { Type } from "@earendil-works/pi-ai";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { startTestApp, type TestApp } from "../../test/harness.ts";
+import { Type } from "typebox";
+import type { TestApp } from "../../test/harness.ts";
+import { startTestApp } from "../../test/harness.ts";
 import type { User } from "../platform/auth.ts";
 import { Secrets } from "../platform/secrets.ts";
-import {
-  type Connector,
-  Integrations,
-  type SourceRead,
-} from "./integrations.ts";
+import type { Connector, SourceRead } from "./integrations.ts";
+import { Integrations } from "./integrations.ts";
 import { whatsAppConnector } from "./whatsapp.ts";
 
 let golem: TestApp;

@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
-import { Type } from "@earendil-works/pi-ai";
 import { defineTool } from "@earendil-works/pi-durable";
 import { randomUUIDv5 } from "bun";
+import { Type } from "typebox";
 import type { Chats, FileRef } from "../chats/chats.ts";
 import type {
   Integrations,
@@ -18,20 +18,24 @@ import type { Reminders } from "../reminders/reminders.ts";
 import type { Indexer } from "../search/search.ts";
 import type { ChatRef, Workspaces } from "../workspaces/workspaces.ts";
 import { IntakeArchives } from "./archive.ts";
-import {
-  type Assessment,
-  type AssessmentInput,
-  afterCalendarDays,
-  assess,
-  type Evidence,
-  type FutureCheck,
-  type IntakeNotification,
-  type Knowledge,
-  pragueTime,
+import type {
+  Assessment,
+  AssessmentInput,
+  Evidence,
+  FutureCheck,
+  IntakeNotification,
+  Knowledge,
 } from "./assess.ts";
+import { afterCalendarDays, assess, pragueTime } from "./assess.ts";
 import { Audit } from "./audit.ts";
 import { IntakeDestinations } from "./destinations.ts";
 import { Following } from "./following.ts";
+import { saveCheck } from "./future.ts";
+import type { MorningInput, MorningMatter, MorningPlan } from "./morning.ts";
+import { fallbackPlan, planMorning, validateMorningPlan } from "./morning.ts";
+import type { ItemRow, SourceRow } from "./recall.ts";
+import { IntakeRecall } from "./recall.ts";
+import { SourceReads } from "./source-reads.ts";
 
 export type {
   FollowingChange,
@@ -42,18 +46,6 @@ export type {
   IntakeFeedback,
   IntakeUpdate,
 } from "./following.ts";
-
-import { saveCheck } from "./future.ts";
-import {
-  fallbackPlan,
-  type MorningInput,
-  type MorningMatter,
-  type MorningPlan,
-  planMorning,
-  validateMorningPlan,
-} from "./morning.ts";
-import { IntakeRecall, type ItemRow, type SourceRow } from "./recall.ts";
-import { SourceReads } from "./source-reads.ts";
 
 const POLL_MS = 15 * 60_000;
 const DAY = 24 * 60 * 60_000;

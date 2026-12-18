@@ -5,7 +5,8 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { clientJson } from "../src/app/http.ts";
-import { startTestApp, type TestApp, until } from "./harness.ts";
+import type { TestApp } from "./harness.ts";
+import { startTestApp, until } from "./harness.ts";
 
 let golem: TestApp;
 let alice: string;
@@ -730,7 +731,7 @@ function chatEvents(response: Response) {
   let buffer = "";
   return {
     async until(done: (state: any) => boolean): Promise<any> {
-      for (;;) {
+      while (true) {
         const end = buffer.indexOf("\n\n");
         if (end === -1) {
           const { value, done: closed } = await reader.read();

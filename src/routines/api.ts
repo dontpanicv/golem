@@ -1,5 +1,6 @@
 import { api } from "../app/api.ts";
-import { json, type Route } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { json } from "../app/http.ts";
 
 /** The routines of a topic. Agents create and change them; people pause, run, and delete them. */
 export const routineApiRoutes: readonly Route[] = [

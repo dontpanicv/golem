@@ -3,16 +3,10 @@ import {
   Select as RadixSelect,
   Tooltip as RadixTooltip,
 } from "radix-ui";
-import {
-  type ComponentProps,
-  createContext,
-  type ReactNode,
-  type SubmitEvent,
-  useContext,
-  useEffect,
-  useRef,
-} from "react";
-import { Icon, type IconName } from "./icon.tsx";
+import type { ComponentProps, ReactNode, SubmitEvent } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+import type { IconName } from "./icon.tsx";
+import { Icon } from "./icon.tsx";
 import { letters } from "./pixels.ts";
 
 // The design system's components. Looks are in public/styles.css, and the spec for each is in design/components.md.

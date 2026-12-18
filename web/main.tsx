@@ -18,7 +18,7 @@ window.addEventListener("storage", (event) => {
 startOutbox();
 installDither();
 
-createRoot(document.getElementById("root")!).render(
+createRoot(document.querySelector("#root")!).render(
   <QueryClientProvider client={queryClient}>
     <RouterProvider router={router} />
   </QueryClientProvider>

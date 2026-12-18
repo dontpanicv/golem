@@ -1,4 +1,5 @@
-import { type ClipboardEvent, type DragEvent, useRef, useState } from "react";
+import type { ClipboardEvent, DragEvent } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../ui/components.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { showError } from "../ui/toast.tsx";

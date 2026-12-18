@@ -27,7 +27,7 @@ export const followingOf = keyed((workspaceId: string) =>
       getKey: (check) => check.id,
       // No event stream publishes intake changes.
       refetchInterval: 30_000,
-      onUpdate: async ({ transaction }) => {
+      onUpdate: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           const input = mutation.metadata as FollowingChange;
           try {
@@ -46,6 +46,7 @@ export const followingOf = keyed((workspaceId: string) =>
             });
           }
         }
+        await collection.utils.refetch();
       },
     })
   )
@@ -67,26 +68,28 @@ export function changeFollowing(
   action: FollowingChange["action"],
   quote: string
 ) {
-  return followingOf(workspaceId).update(
-    check.id,
-    {
-      metadata: {
-        action,
-        quote,
-        revision: check.revision,
-      } satisfies FollowingChange,
-    },
-    (draft) => {
-      if (action === "handled") {
-        draft.state = "resolved";
-      } else if (action === "stop") {
-        draft.state = "stopped";
-      } else if (action === "reopen") {
-        draft.state = "open";
+  return followingOf(workspaceId)
+    .update(
+      check.id,
+      {
+        metadata: {
+          action,
+          quote,
+          revision: check.revision,
+        } satisfies FollowingChange,
+      },
+      (draft) => {
+        if (action === "handled") {
+          draft.state = "resolved";
+        } else if (action === "stop") {
+          draft.state = "stopped";
+        } else if (action === "reopen") {
+          draft.state = "open";
+        }
+        draft.updatedAt = Date.now();
       }
-      draft.updatedAt = Date.now();
-    }
-  ).isPersisted.promise;
+    )
+    .when("settled");
 }
 
 /** All that intake holds for the person; `query` searches what it keeps. */

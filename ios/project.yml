@@ -10,8 +10,7 @@ configFiles:
 packages:
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
-    # main after 0.17.7: Supertonic-3's _v2 models (edge padding), not in a release yet.
-    revision: c79c4106b954f81205113c3343e5a7e59a1089b5
+    exactVersion: 0.18.7
 settings:
   base:
     SWIFT_VERSION: '6.0'

@@ -5,7 +5,8 @@ import { basename, extname, join } from "node:path";
 import { unzipSync } from "fflate";
 import { extractText, getDocumentProxy, getMeta } from "unpdf";
 import { element, entities, htmlText, withoutTag } from "../platform/html.ts";
-import { program, type Requirement } from "../platform/requirements.ts";
+import type { Requirement } from "../platform/requirements.ts";
+import { program } from "../platform/requirements.ts";
 import { chunk, isProse } from "./workspace-index.ts";
 
 /**
@@ -47,12 +48,7 @@ export interface Extraction {
 }
 
 export type FileKind =
-  | "document"
-  | "pdf"
-  | "image"
-  | "audio"
-  | "video"
-  | "other";
+  "document" | "pdf" | "image" | "audio" | "video" | "other";
 
 const DOCUMENTS = new Set(
   "txt text md markdown typ rtf doc docx odt html htm xlsx pptx ods odp csv tsv json jsonl yaml yml toml xml log ics vcf eml org rst adoc tex".split(
@@ -204,7 +200,7 @@ export async function readText(path: string): Promise<string | null> {
 
 async function documentSegments(path: string): Promise<Extraction> {
   const text = await documentText(path);
-  const title = extname(path).match(/^\.(md|markdown)$/i)
+  const title = /^\.(md|markdown)$/i.test(extname(path))
     ? text.match(/^#\s+(.+)$/m)?.[1]?.trim()
     : undefined;
   const parts = chunk(text).slice(0, MAX_CHUNKS);

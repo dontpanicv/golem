@@ -1,21 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Context, Message } from "@earendil-works/pi-ai";
-import { Type } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import {
-  scriptCall,
-  startTestApp,
-  type TestApp,
-  until,
-} from "../../test/harness.ts";
-import {
-  type Connector,
-  type ConnectorTool,
-  Integrations,
-} from "../integrations/integrations.ts";
+import { Type } from "typebox";
+import type { TestApp } from "../../test/harness.ts";
+import { scriptCall, startTestApp, until } from "../../test/harness.ts";
+import type { Connector, ConnectorTool } from "../integrations/integrations.ts";
+import { Integrations } from "../integrations/integrations.ts";
 import type { User } from "../platform/auth.ts";
 import { Secrets } from "../platform/secrets.ts";
-import { type RoutineChats, Routines } from "./routines.ts";
+import type { RoutineChats } from "./routines.ts";
+import { Routines } from "./routines.ts";
 
 let golem: TestApp;
 let alice: User;

@@ -4,13 +4,12 @@ import { authDatabase } from "../../test/database.ts";
 import type { User } from "../platform/auth.ts";
 import { migrate } from "../platform/database.ts";
 import { apnsOutcome, apnsPayload, providerToken } from "./apns.ts";
-import {
-  Notifications,
-  type NotificationWorkspaces,
-  type PushDevice,
-  type PushMessage,
-  plainText,
+import type {
+  NotificationWorkspaces,
+  PushDevice,
+  PushMessage,
 } from "./notifications.ts";
+import { Notifications, plainText } from "./notifications.ts";
 
 const alice: User = { id: "alice", name: "Alice", email: "alice@example.com" };
 const eve: User = { id: "eve", name: "Eve", email: "eve@example.com" };

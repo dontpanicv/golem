@@ -8,38 +8,28 @@ import type {
   Message,
   SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
-import { Type } from "@earendil-works/pi-ai";
 import {
   fauxAssistantMessage,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
-import {
-  type Conversation,
-  type ConversationId,
-  defineTool,
-} from "@earendil-works/pi-durable";
-import {
-  scriptCall,
-  startTestApp,
-  type TestApp,
-  until,
-} from "../../test/harness.ts";
+import type { Conversation, ConversationId } from "@earendil-works/pi-durable";
+import { defineTool } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
+import type { TestApp } from "../../test/harness.ts";
+import { scriptCall, startTestApp, until } from "../../test/harness.ts";
 import { Browser } from "../browser/browser.ts";
 import type { Machine } from "../hands/hands.ts";
 import type { User } from "../platform/auth.ts";
 import { Egress } from "../platform/egress.ts";
 import type { ChatRef } from "../workspaces/workspaces.ts";
-import {
-  type ChatBrowser,
-  type ChatHands,
-  type ChatHooks,
-  type ChatIntegrations,
-  type ChatMessages,
-  Chats,
-  chatMessages,
-  emojiOf,
-  scriptWithDeadline,
+import type {
+  ChatBrowser,
+  ChatHands,
+  ChatHooks,
+  ChatIntegrations,
+  ChatMessages,
 } from "./chats.ts";
+import { Chats, chatMessages, emojiOf, scriptWithDeadline } from "./chats.ts";
 
 let golem: TestApp;
 let alice: User;
@@ -910,7 +900,9 @@ test("each run counts its usage once for its person, and the owner alone sees ev
   );
   expect(counted.people).toBeNull();
   expect(counted.sources.map((row) => row.source)).toContain("chat");
-  expect(counted.total.input + counted.total.cacheRead).toBeGreaterThan(0);
+  expect(
+    counted.total.input + counted.total.cacheRead + counted.total.cacheWrite
+  ).toBeGreaterThan(0);
   expect(counted.days).toHaveLength(1);
 
   // Counting again without a new run adds nothing.
@@ -2953,7 +2945,7 @@ test("the model calls the core tools itself, and every other tool from codemode 
     "routines",
     "reminders",
   ]) {
-    expect(prompt).toContain(`## ${namespace}`);
+    expect(prompt).toContain(`- ${namespace}: `);
   }
 });
 

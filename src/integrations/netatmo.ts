@@ -1,4 +1,4 @@
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import type { Connector } from "./integrations.ts";
 import { PASTE_ADDRESS, SIGN_IN_ADDRESS } from "./sign-in.ts";
 

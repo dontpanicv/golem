@@ -4,7 +4,8 @@ import { $ } from "bun";
 import { clientKey } from "../src/artifacts/web.ts";
 import type { User } from "../src/platform/auth.ts";
 import type { ChatRef } from "../src/workspaces/workspaces.ts";
-import { cookies, startTestApp, type TestApp, until } from "./harness.ts";
+import type { TestApp } from "./harness.ts";
+import { cookies, startTestApp, until } from "./harness.ts";
 
 function location(response: Response): string | null {
   return response.headers.get("location");

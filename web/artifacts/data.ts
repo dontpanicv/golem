@@ -26,18 +26,20 @@ export const artifactsOf = keyed((key: string) => {
         ),
       select: (response) => response.artifacts,
       getKey: (artifact) => artifact.id,
-      onUpdate: async ({ transaction }) => {
+      onUpdate: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/artifacts/${mutation.key}`, {
             method: "PUT",
             body: { visibility: mutation.modified.visibility },
           });
         }
+        await collection.utils.refetch();
       },
-      onDelete: async ({ transaction }) => {
+      onDelete: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/artifacts/${mutation.key}`, { method: "DELETE" });
         }
+        await collection.utils.refetch();
       },
     })
   );

@@ -124,7 +124,8 @@ function LearnedRow({
               .update(entry.id, (draft) => {
                 draft.text = text.trim();
               })
-              .isPersisted.promise.catch(showError);
+              .when("settled")
+              .catch(showError);
           }
         }}
       >
@@ -169,7 +170,7 @@ function LearnedRow({
         icon="trash"
         label="Delete"
         onClick={() =>
-          learned.delete(entry.id).isPersisted.promise.catch(showError)
+          learned.delete(entry.id).when("settled").catch(showError)
         }
         size="icon"
         variant="ghost"

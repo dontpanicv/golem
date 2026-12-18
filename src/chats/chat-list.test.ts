@@ -4,7 +4,8 @@ import {
   fauxAssistantMessage,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
-import { startTestApp, type TestApp, until } from "../../test/harness.ts";
+import type { TestApp } from "../../test/harness.ts";
+import { startTestApp, until } from "../../test/harness.ts";
 import type { User } from "../platform/auth.ts";
 import type { ChatSummary } from "../workspaces/workspaces.ts";
 

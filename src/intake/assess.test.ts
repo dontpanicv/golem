@@ -1,10 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  type AssessmentInput,
-  afterCalendarDays,
-  assess,
-  pragueTime,
-} from "./assess.ts";
+import type { AssessmentInput } from "./assess.ts";
+import { afterCalendarDays, assess, pragueTime } from "./assess.ts";
 
 const evidence = {
   id: "source",

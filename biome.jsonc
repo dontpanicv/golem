@@ -19,6 +19,9 @@
       "!docs/assets/*.svg"
     ]
   },
+  // Biome formats Markdown and YAML since 2.6; the docs and XcodeGen's project.yml keep their own layout
+  "markdown": { "formatter": { "enabled": false } },
+  "yaml": { "formatter": { "enabled": false } },
   "javascript": {
     "globals": ["Bun", "Float16Array", "HTMLRewriter"]
   },
@@ -32,7 +35,26 @@
         // JavaScriptCore caches regex literals, and parsers read best with the pattern where it is used
         "useTopLevelRegex": "off"
       },
+      "complexity": {
+        // It flags every method named `find`, such as a service's own
+        "useArraySome": "off"
+      },
+      "security": {
+        // Golem's server sends each frame's sandbox content policy itself (`/a/:id/content`, files); a `sandbox`
+        // attribute would also stop the browser's PDF viewer
+        "useIframeSandbox": "off"
+      },
       "style": {
+        // Many regexes match ASCII protocol text, where the `u` flag changes escapes and gains nothing
+        "useUnicodeRegex": "off",
+        // A short pattern reads best with numbered groups that the next line takes apart
+        "useNamedCaptureGroup": "off",
+        // A service keeps its helpers on the class, also those that use no field
+        "useThisInClassMethods": "off",
+        // A module keeps its service, its errors, and its small helper classes in one file
+        "noExcessiveClassesPerFile": "off",
+        // public/styles.css orders rules by component, as design/components.md does
+        "noDescendingSpecificity": "off",
         // noUncheckedIndexedAccess is on; `!` marks an index or route parameter the code already guarantees
         "noNonNullAssertion": "off",
         // Bun runs TypeScript directly, and services take their dependencies as constructor properties
@@ -41,6 +63,10 @@
       "suspicious": {
         // Biome's type inference ignores noUncheckedIndexedAccess and fields that change across an await
         "noUnnecessaryConditions": "off",
+        // The web app targets the current browsers of the family's devices, not only Baseline features
+        "useBaseline": "off",
+        // A test builds its handlers in its loop on purpose
+        "noLoopFunc": "off",
         // Handlers and stores implement Promise contracts; `async` turns a throw into a rejection
         "useAwait": "off"
       }
@@ -59,6 +85,13 @@
       "includes": ["src/integrations/**"],
       "linter": {
         "rules": { "correctness": { "noUnresolvedImports": "off" } }
+      }
+    },
+    {
+      // The API tests read JSON answers loosely
+      "includes": ["test/**"],
+      "linter": {
+        "rules": { "suspicious": { "noExplicitAny": "off" } }
       }
     },
     {

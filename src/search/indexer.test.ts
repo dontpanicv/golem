@@ -8,12 +8,12 @@ import type { Message } from "../chats/chats.ts";
 import type { ChatRef, ChatSummary } from "../workspaces/workspaces.ts";
 import type { Embedder, EmbedInput } from "./embedder.ts";
 import { tools } from "./extract.ts";
-import {
-  type ArtifactReader,
-  type ChatReader,
-  Indexer,
-  type WorkspaceDirectory,
+import type {
+  ArtifactReader,
+  ChatReader,
+  WorkspaceDirectory,
 } from "./search.ts";
+import { Indexer } from "./search.ts";
 
 let dataDirectory: string;
 beforeAll(async () => {

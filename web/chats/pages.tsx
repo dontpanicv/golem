@@ -1,13 +1,8 @@
 import { eq, isNull, not, useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fileHref } from "../app/api.ts";
 import { queryClient } from "../app/query.ts";
 import type { ChatSummary } from "../app/types.ts";
@@ -35,11 +30,11 @@ import {
 import { PanelHeader } from "../workspaces/shell.tsx";
 import { ApprovalRequest } from "./approval.tsx";
 import { Composer } from "./composer.tsx";
+import type { Place } from "./data.ts";
 import {
   filesOf,
   messagesOf,
   moveChat,
-  type Place,
   placeKey,
   startChat,
   stopChat,
@@ -672,7 +667,7 @@ function FileList({ place }: { place: Place }) {
                 icon="trash"
                 label={`Delete ${file.name}`}
                 onClick={() =>
-                  files.delete(file.id).isPersisted.promise.catch(showError)
+                  files.delete(file.id).when("settled").catch(showError)
                 }
                 size="icon"
                 variant="ghost"

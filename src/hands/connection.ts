@@ -1,4 +1,5 @@
-import { createHash, type KeyObject, sign, X509Certificate } from "node:crypto";
+import type { KeyObject } from "node:crypto";
+import { createHash, sign, X509Certificate } from "node:crypto";
 import { connect } from "node:tls";
 
 /** A machine running `hands`, which one person paired. */

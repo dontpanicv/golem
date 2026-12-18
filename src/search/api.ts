@@ -1,5 +1,6 @@
 import { api } from "../app/api.ts";
-import { json, type Route } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { json } from "../app/http.ts";
 
 /** Search in one workspace, and the person's recent searches there. */
 export const searchApiRoutes: readonly Route[] = [

@@ -1,5 +1,6 @@
-import { Type } from "@earendil-works/pi-ai";
-import { type ConversationId, defineTool } from "@earendil-works/pi-durable";
+import type { ConversationId } from "@earendil-works/pi-durable";
+import { defineTool } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
 import type { Artifact, Artifacts, ArtifactWorkspaces } from "./artifacts.ts";
 
 const RUNTIME = `An artifact is one self-contained HTML page: a schedule, an invite, an explainer, a poll, a sign-up list, a game for the kids, or any small app. People open its link on their phones, often from WhatsApp, so make it mobile-first and good-looking. Put the CSS and JavaScript inline; scripts, styles, and fonts may also come from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com, and Google Fonts. Pictures must be in the page: SVG, CSS, emoji, or data: URLs. The page cannot use fetch or reach other sites: it keeps data only through the \`golem\` object, which is ready when \`await golem.ready\` returns. Every call returns a promise.

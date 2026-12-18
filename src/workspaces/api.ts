@@ -1,5 +1,6 @@
 import { api } from "../app/api.ts";
-import { json, type Route } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { json } from "../app/http.ts";
 
 /** Workspaces, their topics, and their members for the iOS app. */
 export const workspaceApiRoutes: readonly Route[] = [

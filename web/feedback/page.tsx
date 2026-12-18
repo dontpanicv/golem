@@ -3,7 +3,8 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import type { Feedback } from "../app/types.ts";
 import { Button, Empty } from "../ui/components.tsx";
 import { day } from "../ui/format.ts";
-import { Icon, type IconName } from "../ui/icon.tsx";
+import type { IconName } from "../ui/icon.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { showError } from "../ui/toast.tsx";
 import { PanelHeader } from "../workspaces/shell.tsx";
 import { feedbackOf } from "./data.ts";
@@ -89,7 +90,8 @@ function FeedbackRow({
         onClick={() =>
           feedbackOf(workspaceId)
             .delete(feedback.id)
-            .isPersisted.promise.catch(showError)
+            .when("settled")
+            .catch(showError)
         }
         size="icon"
         variant="ghost"

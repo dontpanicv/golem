@@ -1,7 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { type ReactNode, useDeferredValue, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import type {
   FollowingChange,
   FollowingCheck,

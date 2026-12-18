@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
 import {
-  type FauxResponseFactory,
   fauxAssistantMessage,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { startTestApp, type TestApp, until } from "../../test/harness.ts";
+import type { TestApp } from "../../test/harness.ts";
+import { startTestApp, until } from "../../test/harness.ts";
 import { Browser } from "../browser/browser.ts";
 import type { User } from "../platform/auth.ts";
 import type { ChatRef, ChatSummary } from "../workspaces/workspaces.ts";

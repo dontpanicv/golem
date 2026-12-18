@@ -1,5 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { type SubmitEvent, useEffect, useState } from "react";
+import type { SubmitEvent } from "react";
+import { useEffect, useState } from "react";
 import { markSignedOut } from "../app/api.ts";
 import { clearCache } from "../app/query.ts";
 import { Button, Mark } from "../ui/components.tsx";

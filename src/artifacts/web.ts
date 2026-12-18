@@ -1,14 +1,10 @@
-import {
-  type Handler,
-  json,
-  onShareHost,
-  type Route,
-  type RouteInput,
-} from "../app/http.ts";
+import type { Handler, Route, RouteInput } from "../app/http.ts";
+import { json, onShareHost } from "../app/http.ts";
 import { html, readText, redirect, rejectCrossOrigin } from "../app/web.ts";
 import { currentUser } from "../platform/auth.ts";
 import { HttpError, notFound } from "../platform/errors.ts";
-import { CONTENT_POLICY, type Viewer } from "./artifacts.ts";
+import type { Viewer } from "./artifacts.ts";
+import { CONTENT_POLICY } from "./artifacts.ts";
 import { artifactPage } from "./pages.ts";
 
 const VISITOR_COOKIE = "golem-visitor";

@@ -61,18 +61,20 @@ const routinesOf = keyed((key: string) =>
       queryFn: ({ signal }) => routinesRequest(key, signal),
       select: (list) => list.routines,
       getKey: (routine) => routine.id,
-      onUpdate: async ({ transaction }) => {
+      onUpdate: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/routines/${mutation.key}`, {
             method: "PUT",
             body: { enabled: mutation.modified.enabled },
           });
         }
+        await collection.utils.refetch();
       },
-      onDelete: async ({ transaction }) => {
+      onDelete: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/routines/${mutation.key}`, { method: "DELETE" });
         }
+        await collection.utils.refetch();
       },
     })
   )
@@ -134,7 +136,8 @@ export function TopicDetails() {
                   .update(topicId, (draft) => {
                     draft.name = name;
                   })
-                  .isPersisted.promise.then(() => showToast("success", "Saved"))
+                  .when("settled")
+                  .then(() => showToast("success", "Saved"))
                   .catch(showError);
               }}
             >
@@ -176,7 +179,8 @@ export function TopicDetails() {
                       .update(routine.id, (draft) => {
                         draft.enabled = enabled;
                       })
-                      .isPersisted.promise.catch(showError)
+                      .when("settled")
+                      .catch(showError)
                   }
                 />
                 <Menu
@@ -211,7 +215,8 @@ export function TopicDetails() {
                       onSelect: () =>
                         routines
                           .delete(routine.id)
-                          .isPersisted.promise.then(() =>
+                          .when("settled")
+                          .then(() =>
                             showToast("success", `${routine.name} deleted`)
                           )
                           .catch(showError),

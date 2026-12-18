@@ -7,12 +7,10 @@ import type {
 import type { Place, PlaceEvent, Places } from "../places/places.ts";
 import type { User } from "../platform/auth.ts";
 import { HttpError, notFound } from "../platform/errors.ts";
-import {
-  dueTime,
-  type Reminder,
-  type Reminders,
-} from "../reminders/reminders.ts";
-import { nextRun, type Routine, type Routines } from "../routines/routines.ts";
+import type { Reminder, Reminders } from "../reminders/reminders.ts";
+import { dueTime } from "../reminders/reminders.ts";
+import type { Routine, Routines } from "../routines/routines.ts";
+import { nextRun } from "../routines/routines.ts";
 import type { Workspaces } from "../workspaces/workspaces.ts";
 
 /** An automation that Golem suggests to a person; nothing runs until they accept it. */

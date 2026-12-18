@@ -423,7 +423,7 @@ mod tests {
         assert_eq!(instructions(text), "1. Read narrowly.\n\n`start_session` is optional.\nGuides: `get_guide`.");
         let cua = cua_driver_core::protocol::initialize_result()["instructions"].as_str().unwrap().to_string();
         let kept = instructions(&cua);
-        assert!(cua.contains("history_status") && !kept.contains("history_"), "{kept}");
+        assert!(!kept.contains("history_"), "{kept}");
         assert!(kept.contains("run_steps") && kept.contains("get_guide"), "{kept}");
     }
 

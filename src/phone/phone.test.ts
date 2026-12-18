@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { User } from "../platform/auth.ts";
-import { Phone, type PhoneCall } from "./phone.ts";
+import type { PhoneCall } from "./phone.ts";
+import { Phone } from "./phone.ts";
 
 const alice: User = { id: "alice", name: "Alice", email: "alice@example.com" };
 

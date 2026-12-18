@@ -1,12 +1,5 @@
-import {
-  Fragment,
-  lazy,
-  memo,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useEffect, useState } from "react";
 import { fileHref } from "../app/api.ts";
 import type { Message, Step, Work } from "../app/types.ts";
 import { Avatar, Mark, PixelSpinner } from "../ui/components.tsx";

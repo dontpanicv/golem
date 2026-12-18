@@ -16,9 +16,7 @@ export interface Embedder {
 
 /** Text, a JPEG picture, or a 16 kHz mono WAV recording. */
 export type EmbedInput =
-  | string
-  | { readonly image: Uint8Array }
-  | { readonly audio: Uint8Array };
+  string | { readonly image: Uint8Array } | { readonly audio: Uint8Array };
 
 export const DIMENSIONS = 768;
 export const queryPrompt = (query: string) =>

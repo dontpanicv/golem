@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extractText, getDocumentProxy } from "unpdf";
 import { Egress } from "../platform/egress.ts";
-import { Browser, type BrowserRunner, browserRequirements } from "./browser.ts";
+import type { BrowserRunner } from "./browser.ts";
+import { Browser, browserRequirements } from "./browser.ts";
 
 /** A runner that records each call and answers like agent-browser; it writes the screenshot it is asked for. */
 function fakeCli(output = "✓ Example Domain") {

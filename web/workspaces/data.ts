@@ -77,13 +77,14 @@ export const topicsOf = keyed((workspaceId: string) =>
         ),
       getKey: (topic) => topic.id,
       // The collection loads again after it, with the name as the server keeps it.
-      onUpdate: async ({ transaction }) => {
+      onUpdate: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/workspaces/${workspaceId}/topics/${mutation.key}`, {
             method: "PUT",
             body: { name: mutation.modified.name },
           });
         }
+        await collection.utils.refetch();
       },
     })
   )
@@ -101,7 +102,7 @@ export const chatsOf = keyed((workspaceId: string) =>
           (topic) => topic.chats
         ),
       getKey: (chat) => chat.id,
-      onUpdate: async ({ transaction }) => {
+      onUpdate: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(
             mutation.changes.topicId
@@ -115,6 +116,7 @@ export const chatsOf = keyed((workspaceId: string) =>
             }
           );
         }
+        await collection.utils.refetch();
       },
     })
   )

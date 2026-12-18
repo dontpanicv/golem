@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { cookies, startTestApp, type TestApp, until } from "./harness.ts";
+import type { TestApp } from "./harness.ts";
+import { cookies, startTestApp, until } from "./harness.ts";
 
 let golem: TestApp;
 let app: TestApp["app"];

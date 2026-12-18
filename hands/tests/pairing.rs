@@ -273,6 +273,7 @@ fn an_unknown_key_is_unauthorized() {
 
     // An unauthenticated peer cannot make the listener buffer much: a huge upgrade request is cut off.
     let mut tcp = std::net::TcpStream::connect(("127.0.0.1", listener.port)).unwrap();
+    #[allow(deprecated)] // As in src/tls.rs: hands uses ring, whose provider rustls deprecates.
     let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()

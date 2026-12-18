@@ -2,7 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { download } from "../platform/llama.ts";
-import { program, type Requirement } from "../platform/requirements.ts";
+import type { Requirement } from "../platform/requirements.ts";
+import { program } from "../platform/requirements.ts";
 
 /** Whisper's large turbo model in whisper.cpp's format, which downloads once at the first transcription. */
 const MODEL = {

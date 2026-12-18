@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { Type } from "@earendil-works/pi-ai";
-import {
-  type ConversationId,
-  defineTool,
-  type ToolExecutionResult,
+import type {
+  ConversationId,
+  ToolExecutionResult,
 } from "@earendil-works/pi-durable";
+import { defineTool } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
 import type { Browser } from "./browser.ts";
 
 const GUIDE = `Visit public websites in the headless Chrome of this chat and its person, with agent-browser commands. The browser keeps its tabs, page, and logins between calls until you close it or it stays idle for an hour.

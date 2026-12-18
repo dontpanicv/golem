@@ -84,8 +84,9 @@ export function ArtifactPreview({
     );
   }
   const isPublic = artifact.visibility === "public";
-  const change = (work: () => { isPersisted: { promise: Promise<unknown> } }) =>
-    work().isPersisted.promise.catch(showError);
+  const change = (
+    work: () => { when: (state: "settled") => Promise<unknown> }
+  ) => work().when("settled").catch(showError);
   return (
     <div className="artifact-preview">
       <div className="artifact-bar">

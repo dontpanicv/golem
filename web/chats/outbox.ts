@@ -34,7 +34,7 @@ export function sendMessage(
   files: readonly File[]
 ): Promise<unknown> {
   if (files.length > 0) {
-    return sendWithFiles(chatId, text, files).isPersisted.promise;
+    return sendWithFiles(chatId, text, files).when("settled");
   }
   // The id is the request id too: a retry of a message that reached Golem does not send it again.
   outbox.insert({ ...ownMessage(crypto.randomUUID(), text), chatId });
@@ -88,7 +88,7 @@ function flush(): void {
 async function sendAll(): Promise<void> {
   // The collection reads localStorage once something asks for its rows.
   await outbox.preload();
-  for (;;) {
+  while (true) {
     // Signed out, the outbox keeps its messages for when the same person signs in again.
     if (signedOut()) {
       return;

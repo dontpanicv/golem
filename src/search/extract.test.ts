@@ -4,14 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { htmlText } from "../platform/html.ts";
-import {
-  type Extraction,
-  extract,
-  isIgnored,
-  kindOf,
-  readText,
-  tools,
-} from "./extract.ts";
+import type { Extraction } from "./extract.ts";
+import { extract, isIgnored, kindOf, readText, tools } from "./extract.ts";
 
 let directory: string;
 beforeAll(async () => {

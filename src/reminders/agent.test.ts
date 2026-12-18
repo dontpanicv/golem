@@ -4,12 +4,8 @@ import {
   fauxAssistantMessage,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
-import {
-  scriptCall,
-  startTestApp,
-  type TestApp,
-  until,
-} from "../../test/harness.ts";
+import type { TestApp } from "../../test/harness.ts";
+import { scriptCall, startTestApp, until } from "../../test/harness.ts";
 import type { User } from "../platform/auth.ts";
 
 let golem: TestApp;
@@ -84,8 +80,8 @@ test("the orchestrator and a topic chat can both schedule reminders in their wor
     golem.app.reminders
       .list(workspace.id, alice, alice.id)
       .map((reminder) => reminder.chatId)
-      .sort()
-  ).toEqual([orchestrator.id, chat.id].sort());
+      .toSorted((a, b) => a.localeCompare(b))
+  ).toEqual([orchestrator.id, chat.id].toSorted((a, b) => a.localeCompare(b)));
   await golem.app.chats.send(orchestrator.id, alice, "Delegate reminder");
   const delegated = await until(
     async () => golem.app.reminders.list(workspace.id, alice, alice.id),

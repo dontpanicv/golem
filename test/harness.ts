@@ -7,7 +7,8 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { serializeSignedCookie } from "better-call";
 import { HttpRouter } from "effect/http";
-import { type App, closeApp, createApp } from "../src/app/app.ts";
+import type { App } from "../src/app/app.ts";
+import { closeApp, createApp } from "../src/app/app.ts";
 import { routes } from "../src/app/http.ts";
 import { allRoutes } from "../src/app/routes.ts";
 import { Secrets } from "../src/platform/secrets.ts";

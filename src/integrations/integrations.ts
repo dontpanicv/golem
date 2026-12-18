@@ -2,11 +2,8 @@ import type { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { type Static, type TSchema, Type } from "@earendil-works/pi-ai";
-import {
-  auth,
-  type OAuthClientProvider,
-} from "@modelcontextprotocol/sdk/client/auth.js";
+import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
   StreamableHTTPClientTransport,
@@ -17,6 +14,8 @@ import type {
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Static, TSchema } from "typebox";
+import { Type } from "typebox";
 import type { User } from "../platform/auth.ts";
 import type { OAuthClient } from "../platform/config.ts";
 import { HttpError, notFound, required } from "../platform/errors.ts";
@@ -515,7 +514,6 @@ export class Integrations {
       });
     } catch (error) {
       // Not 502: Cloudflare puts its own page in place of a 502, and the person then does not see the reason.
-      // biome-ignore lint/style/useErrorCause: HttpError takes the cause as its third argument.
       throw new HttpError(400, (error as Error).message, { cause: error });
     }
     this.database
@@ -732,7 +730,6 @@ export class Integrations {
         }),
       ]);
     } catch (error) {
-      // biome-ignore lint/style/useErrorCause: HttpError takes the cause as its third argument.
       throw new HttpError(
         400,
         `${pending.connector.name} did not link. Enter the code on your phone, then try again.`,
@@ -1627,7 +1624,6 @@ async function signIn(
       fetchFn: standardTokens(connector.oauthEndpoints?.token),
     });
   } catch (error) {
-    // biome-ignore lint/style/useErrorCause: HttpError takes the cause as its third argument.
     throw new HttpError(
       502,
       `${connector.name} refused the sign-in: ${(error as Error).message}`,

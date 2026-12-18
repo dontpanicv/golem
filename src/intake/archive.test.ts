@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { startTestApp, type TestApp } from "../../test/harness.ts";
+import type { TestApp } from "../../test/harness.ts";
+import { startTestApp } from "../../test/harness.ts";
 import type { WatchedItem } from "../integrations/integrations.ts";
 import type { User } from "../platform/auth.ts";
 import { IntakeArchives } from "./archive.ts";

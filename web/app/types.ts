@@ -275,13 +275,7 @@ export interface Pairing {
 }
 
 export type Effort =
-  | "off"
-  | "minimal"
-  | "low"
-  | "medium"
-  | "high"
-  | "xhigh"
-  | "max";
+  "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 /** What an agent reported about Golem itself; only the server's owner reads it. */
 export interface Feedback {
@@ -344,12 +338,7 @@ export interface UsageTotals {
 }
 
 export type UsageSource =
-  | "chat"
-  | "orchestrator"
-  | "routine"
-  | "reminder"
-  | "intake"
-  | "background";
+  "chat" | "orchestrator" | "routine" | "reminder" | "intake" | "background";
 
 export interface Usage {
   /** "YYYY-MM-DD" in UTC, oldest first; a day without use is left out. */

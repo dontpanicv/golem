@@ -19,12 +19,13 @@ export const feedbackOf = keyed((workspaceId: string) =>
         ),
       select: (response) => response.feedback,
       getKey: (feedback) => feedback.id,
-      onDelete: async ({ transaction }) => {
+      onDelete: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/workspaces/${workspaceId}/feedback/${mutation.key}`, {
             method: "DELETE",
           });
         }
+        await collection.utils.refetch();
       },
     })
   )

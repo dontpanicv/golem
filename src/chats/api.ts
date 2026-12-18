@@ -1,5 +1,6 @@
 import { api, eventStream } from "../app/api.ts";
-import { fileResponse, json, type Route } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { fileResponse, json } from "../app/http.ts";
 import { HttpError } from "../platform/errors.ts";
 
 /** Chats, and the files of topics and of the workspace, for the iOS app. Messages and files post as JSON, or as a multipart form with files. */

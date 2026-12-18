@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  fallbackPlan,
-  type MorningInput,
-  type MorningMatter,
-  planMorning,
-  validateMorningPlan,
-} from "./morning.ts";
+import type { MorningInput, MorningMatter } from "./morning.ts";
+import { fallbackPlan, planMorning, validateMorningPlan } from "./morning.ts";
 
 const input: MorningInput = {
   owner: "Alice",

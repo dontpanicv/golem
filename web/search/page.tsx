@@ -18,7 +18,8 @@ import type {
 import { Empty } from "../ui/components.tsx";
 import { previewLink } from "../ui/file-preview.tsx";
 import { day, dayTime } from "../ui/format.ts";
-import { Icon, type IconName } from "../ui/icon.tsx";
+import type { IconName } from "../ui/icon.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { topicsOf, useMe } from "../workspaces/data.ts";
 import { FloatingSidebarButton } from "../workspaces/shell.tsx";
 

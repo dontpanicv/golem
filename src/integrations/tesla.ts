@@ -1,8 +1,5 @@
-import {
-  createPublicKey,
-  generateKeyPairSync,
-  type KeyObject,
-} from "node:crypto";
+import type { KeyObject } from "node:crypto";
+import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
@@ -14,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import type { Connector, Keeper } from "./integrations.ts";
 import { pasteAddress } from "./sign-in.ts";
 

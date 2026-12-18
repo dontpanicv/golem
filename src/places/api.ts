@@ -1,5 +1,6 @@
 import { api } from "../app/api.ts";
-import { json, type Route } from "../app/http.ts";
+import type { Route } from "../app/http.ts";
+import { json } from "../app/http.ts";
 import { HttpError, required } from "../platform/errors.ts";
 import { USER_AGENT } from "./places.ts";
 

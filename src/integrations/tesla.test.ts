@@ -2,14 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  type CarLog,
-  type Charge,
-  chargeStep,
-  regionOf,
-  type Sample,
-  teslaConnector,
-} from "./tesla.ts";
+import type { CarLog, Charge, Sample } from "./tesla.ts";
+import { chargeStep, regionOf, teslaConnector } from "./tesla.ts";
 
 const EU = "https://fleet-api.prd.eu.vn.cloud.tesla.com";
 /** An access token of an account in Europe, as Tesla gives it: its audiences name the Fleet API of each region. */

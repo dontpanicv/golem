@@ -1,5 +1,6 @@
-import { Type } from "@earendil-works/pi-ai";
-import { type ITweet, Rettiwt } from "rettiwt-api";
+import type { ITweet } from "rettiwt-api";
+import { Rettiwt } from "rettiwt-api";
+import { Type } from "typebox";
 import type { Connector } from "./integrations.ts";
 
 /** How long one call to X may take. */

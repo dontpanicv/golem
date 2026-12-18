@@ -2,7 +2,8 @@ import { mkdirSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
-import { program, type Requirement } from "./requirements.ts";
+import type { Requirement } from "./requirements.ts";
+import { program } from "./requirements.ts";
 
 /**
  * Local models that a pinned llama.cpp `llama-server` child process runs. The runtime and each model download once into

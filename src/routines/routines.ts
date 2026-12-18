@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
+import type { CodemodeTool } from "@earendil-works/pi-codemode";
 import {
   CodemodeSandbox,
-  type CodemodeTool,
   renderDeclarations,
 } from "@earendil-works/pi-codemode";
 import type { Chats } from "../chats/chats.ts";
@@ -1026,7 +1026,6 @@ export function nextRun(schedule: string, now: number): number | null {
   try {
     return Bun.cron.parse(schedule, now)?.getTime() ?? null;
   } catch (error) {
-    // biome-ignore lint/style/useErrorCause: HttpError takes the cause as its third argument.
     throw new HttpError(
       400,
       `The schedule "${schedule}" is not a cron expression: ${(error as Error).message}`,

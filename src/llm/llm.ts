@@ -9,19 +9,19 @@ import type {
   ModelThinkingLevel,
   Usage,
 } from "@earendil-works/pi-ai";
+import type { MutableModels, Provider } from "@earendil-works/pi-ai/models";
 import {
   calculateCost,
   clampThinkingLevel,
   createModels,
   getSupportedThinkingLevels,
-  type MutableModels,
-  type Provider,
 } from "@earendil-works/pi-ai/models";
 import type { User } from "../platform/auth.ts";
 import { setSetting, setting } from "../platform/database.ts";
 import { HttpError } from "../platform/errors.ts";
 import type { Secrets } from "../platform/secrets.ts";
-import { searchWeb, type WebSearchResult } from "./search.ts";
+import type { WebSearchResult } from "./search.ts";
+import { searchWeb } from "./search.ts";
 import { llmTools } from "./tools.ts";
 import { transcribe } from "./transcribe.ts";
 
@@ -64,12 +64,7 @@ export interface LlmStatus {
  * accounts a person watches, or work for nobody.
  */
 export type UsageSource =
-  | "chat"
-  | "orchestrator"
-  | "routine"
-  | "reminder"
-  | "intake"
-  | "background";
+  "chat" | "orchestrator" | "routine" | "reminder" | "intake" | "background";
 
 /** Whom a model call's cost counts for. */
 export interface Spend {

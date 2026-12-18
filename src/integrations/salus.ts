@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import type { Connector } from "./integrations.ts";
 
 /** Salus's iT500 cloud (Arrayent) in Europe, which the RT310i app uses since Salus closed salus-it500.com. */

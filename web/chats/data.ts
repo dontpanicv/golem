@@ -37,7 +37,7 @@ export const messagesOf = keyed((chatId: string) =>
       getKey: (message) => message.id,
       // The event stream keeps the messages current, so a saved copy needs no request.
       staleTime: Number.POSITIVE_INFINITY,
-      onInsert: async ({ transaction }) => {
+      onInsert: async ({ transaction, collection }) => {
         let delivered = true;
         for (const mutation of transaction.mutations) {
           const { files } = mutation.metadata as { files: readonly File[] };
@@ -48,7 +48,10 @@ export const messagesOf = keyed((chatId: string) =>
           });
           delivered = (await arrived) && delivered;
         }
-        return { refetch: !delivered };
+        // The event stream brought the stored messages; without it, load them.
+        if (!delivered) {
+          await collection.utils.refetch();
+        }
       },
     })
   )
@@ -270,9 +273,11 @@ export async function moveChat(
   to: string
 ): Promise<void> {
   try {
-    await chatsOf(workspaceId).update(chatId, (draft) => {
-      draft.topicId = to;
-    }).isPersisted.promise;
+    await chatsOf(workspaceId)
+      .update(chatId, (draft) => {
+        draft.topicId = to;
+      })
+      .when("settled");
   } catch (error) {
     showError(error);
     return;
@@ -310,13 +315,14 @@ export const filesOf = keyed((key: string) => {
         request<{ files: SavedFile[] }>(filesPath(place), { signal }),
       select: (response) => response.files,
       getKey: (file) => file.id,
-      onDelete: async ({ transaction }) => {
+      onDelete: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(
             `/workspaces/${place.workspaceId}/files/${mutation.key}`,
             { method: "DELETE" }
           );
         }
+        await collection.utils.refetch();
       },
     })
   );
@@ -361,20 +367,22 @@ export const learnedOf = keyed((workspaceId: string) =>
         }),
       select: (response) => response.learned,
       getKey: (entry) => entry.id,
-      onUpdate: async ({ transaction }) => {
+      onUpdate: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/workspaces/${workspaceId}/learned/${mutation.key}`, {
             method: "PUT",
             body: { text: mutation.modified.text },
           });
         }
+        await collection.utils.refetch();
       },
-      onDelete: async ({ transaction }) => {
+      onDelete: async ({ transaction, collection }) => {
         for (const mutation of transaction.mutations) {
           await request(`/workspaces/${workspaceId}/learned/${mutation.key}`, {
             method: "DELETE",
           });
         }
+        await collection.utils.refetch();
       },
     })
   )

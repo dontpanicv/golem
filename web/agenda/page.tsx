@@ -1,7 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
 import type { Reminder, Routine, Suggestion } from "../app/types.ts";
 import {
   Badge,
@@ -22,8 +23,8 @@ import {
 import { Icon } from "../ui/icon.tsx";
 import { topicsOf } from "../workspaces/data.ts";
 import { PanelHeader } from "../workspaces/shell.tsx";
+import type { AgendaItem } from "./data.ts";
 import {
-  type AgendaItem,
   agendaGroups,
   itemId,
   scheduleWords,

@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { BlockList, connect, createServer, isIP, type Socket } from "node:net";
+import type { Socket } from "node:net";
+import { BlockList, connect, createServer, isIP } from "node:net";
 
 /** Addresses that are not on the public internet; IPv4-mapped IPv6 addresses match their IPv4 rules. */
 const PRIVATE = blockList([

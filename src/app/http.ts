@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { currentUser, type User } from "../platform/auth.ts";
+import type { User } from "../platform/auth.ts";
+import { currentUser } from "../platform/auth.ts";
 import { HttpError } from "../platform/errors.ts";
 import type { App } from "./app.ts";
 

@@ -7,13 +7,8 @@ import {
   useLocation,
   useNavigate,
 } from "@tanstack/react-router";
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { request } from "../app/api.ts";
 import type { ChatSummary, Topic } from "../app/types.ts";
 import {
@@ -24,7 +19,8 @@ import {
   WorkingContext,
   WorkingSpinner,
 } from "../ui/components.tsx";
-import { Icon, type IconName } from "../ui/icon.tsx";
+import type { IconName } from "../ui/icon.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { showError } from "../ui/toast.tsx";
 import {
   chatsOf,

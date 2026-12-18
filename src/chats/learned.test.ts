@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Learned, type ReviewInput } from "./learned.ts";
+import type { ReviewInput } from "./learned.ts";
+import { Learned } from "./learned.ts";
 
 const ALICE = { id: "alice", name: "Alice" };
 const BOB = { id: "bob", name: "Bob" };
