@@ -14,6 +14,8 @@ import { dirname, join } from "node:path";
 import { Type } from "typebox";
 import type { Connector, Keeper } from "./integrations.ts";
 import { pasteAddress } from "./sign-in.ts";
+import type { HistoryQuery } from "./tesla-history.ts";
+import { readTeslaHistory, recordTeslaObservation } from "./tesla-history.ts";
 
 const AUTH = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3";
 /** The regions of the Fleet API where Golem registers its domain; China has its own sign-in, which Golem does not use. */
@@ -183,6 +185,8 @@ export interface TeslaOptions {
     signal: AbortSignal | undefined
   ) => Promise<void>;
   readonly pause?: (milliseconds: number) => Promise<void>;
+  /** The observation clock; tests use fixture times without calling a car. */
+  readonly now?: () => number;
 }
 
 /**
@@ -281,13 +285,13 @@ export function teslaConnector(options: TeslaOptions): Connector {
     return { done: true, vin: car.vin };
   }
 
-  const log = chargeLog(fleet);
+  const log = chargeLog(fleet, options.now ?? Date.now);
   const redirectUrl = `https://${options.domain}/golem-sign-in`;
   return {
     id: "tesla",
     name: "Tesla",
     description:
-      "The person's Tesla cars: battery, charging, climate, location, and locks, and the charge sessions that Golem logs, with the kWh into the battery and from the wall. Preheat or cool the car, set charging, and lock it; unlocking and opening ask the person first.",
+      "The person's Tesla cars: battery, charging, climate, location, and locks, and the non-waking state/battery history and charge sessions that Golem logs, with the kWh into the battery and from the wall. Preheat or cool the car, set charging, and lock it; unlocking and opening ask the person first.",
     secretLabel: null,
     oauth: AUTH,
     oauthEndpoints: {
@@ -482,6 +486,28 @@ export function teslaConnector(options: TeslaOptions): Connector {
           ),
       },
       {
+        name: "tesla_history",
+        description:
+          "The selected account's local, non-waking vehicle history. Default: last 72 hours; at most 31 days and 1000 observations per page, in insertion order. Use nextAfterId with the same from/to for the next page. All observations are kept. observedAt is the state-list time; sampledAt is each vehicle measurement's own time. Only status=new has measurement values; isFresh also requires a timestamp within 2 minutes of receipt. Cached or missing data is not a new battery reading. Point observations do not prove continuous sleep or exclude drives between polls. An unknown account-level row or detailStatus=error is not sleep. This tool never calls the car.",
+        parameters: Type.Object({
+          vin: Type.Optional(Type.String()),
+          from: Type.Optional(
+            Type.String({
+              description: "Inclusive ISO 8601 timestamp with a time zone.",
+            })
+          ),
+          to: Type.Optional(
+            Type.String({
+              description: "Exclusive ISO 8601 timestamp with a time zone.",
+            })
+          ),
+          afterId: Type.Optional(Type.Integer({ minimum: 0 })),
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
+        }),
+        execute: async (query: HistoryQuery, secret) =>
+          readTeslaHistory(account(secret).store, query),
+      },
+      {
         name: "tesla_charges",
         description:
           "The charge sessions that Golem logged, oldest first, with the place, the battery levels, the kWh into the battery, and the kWh from the wall, which Golem adds up from the charger's volts, amps, and phases. A session that goes on has `ongoing`. Golem looks at each car every 30 minutes, so a session can start up to 30 minutes before its `start`; its kWh are whole.",
@@ -641,7 +667,8 @@ function chargeLog(
     token: string,
     path: string,
     signal: AbortSignal | undefined
-  ) => Promise<Result>
+  ) => Promise<Result>,
+  now: () => number
 ): {
   keeper: Keeper;
   charges: (
@@ -656,25 +683,31 @@ function chargeLog(
   /** Looks at each car once, keeps what changed, and gives how long to wait until the next time. */
   async function look(store: string, token: string): Promise<number> {
     const vehicles = await fleet<Vehicle[]>(token, "api/1/vehicles", undefined);
+    const observedAt = now();
     const log = readLog(store);
     for (const car of vehicles) {
       let sample: Sample | null = null;
       if (car.state === "online") {
+        let data: VehicleData;
         try {
-          sample = sampleOf(
-            await fleet<VehicleData>(
-              token,
-              `api/1/vehicles/${car.vin}/vehicle_data?${new URLSearchParams({
-                endpoints: "charge_state;location_data",
-              })}`,
-              undefined
-            ),
-            Date.now()
+          data = await fleet<VehicleData>(
+            token,
+            `api/1/vehicles/${car.vin}/vehicle_data?${new URLSearchParams({
+              endpoints:
+                "charge_state;climate_state;drive_state;location_data;vehicle_state",
+            })}`,
+            undefined
           );
         } catch {
-          // It fell asleep since the list; look again next time.
+          // A failed read does not prove sleep. Keep the listed state and the failure, without old battery data.
+          keepObservation(store, car, observedAt, now(), "error");
           continue;
         }
+        const receivedAt = now();
+        keepObservation(store, car, observedAt, receivedAt, "received", data);
+        sample = sampleOf(data, receivedAt);
+      } else {
+        keepObservation(store, car, observedAt, now(), "not_requested");
       }
       const { car: next, charge } = chargeStep(log.cars[car.vin] ?? {}, sample);
       log.cars[car.vin] = next;
@@ -700,6 +733,9 @@ function chargeLog(
           try {
             wait = await look(store, await secret());
           } catch (error) {
+            // Listing or credentials failed: an account-level unknown, never an inferred asleep state.
+            const failedAt = now();
+            keepObservation(store, null, failedAt, failedAt, "error");
             console.error("the Tesla charge log failed", error);
           }
           if (timers.has(store)) {
@@ -743,6 +779,17 @@ function chargeLog(
       );
     },
   };
+}
+
+/** History storage must not interrupt the existing charge log or its next scheduled look. */
+function keepObservation(
+  ...args: Parameters<typeof recordTeslaObservation>
+): void {
+  try {
+    recordTeslaObservation(...args);
+  } catch (error) {
+    console.error("the Tesla history write failed", error);
+  }
 }
 
 function readLog(store: string): { cars: Record<string, CarLog> } {

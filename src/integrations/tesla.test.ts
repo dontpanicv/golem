@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CarLog, Charge, Sample } from "./tesla.ts";
@@ -17,7 +17,8 @@ const VIN = "LRW3E7FS0RC000001";
 
 function tesla(
   answer: (url: URL, init: RequestInit) => Response,
-  failure?: string
+  failure?: string,
+  now?: () => number
 ) {
   const directory = mkdtempSync(join(tmpdir(), "golem-tesla-test-"));
   const store = join(directory, "credential-1");
@@ -38,6 +39,7 @@ function tesla(
       }
     },
     pause: async () => undefined,
+    now,
   });
   const secret = JSON.stringify({ store, secret: TOKEN });
   return {
@@ -358,4 +360,130 @@ test("the charge log keeps what it sees, and gives the session that goes on", as
   expect(await run("tesla_charges", { to: "2020-01-01T00:00:00Z" })).toEqual(
     []
   );
+});
+
+/** Run one existing keeper tick, with fixture responses and no Tesla connection. */
+async function keepOnce(fixture: ReturnType<typeof tesla>): Promise<void> {
+  const { connector, store } = fixture;
+  connector.keeper!.keep(store, async () => TOKEN);
+  // A local history write marks the completed poll; wait only for this fixture, not another scheduled tick.
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (existsSync(join(store, "tesla-history.sqlite"))) {
+      connector.keeper!.close();
+      return;
+    }
+    await Bun.sleep(5);
+  }
+  connector.keeper!.close();
+  throw new Error("The fixture keeper did not record its first observation.");
+}
+
+test("the existing keeper records asleep and offline without a data call or wake; local history needs no Fleet call", async () => {
+  for (const state of ["asleep", "offline"]) {
+    const fixture = tesla(() =>
+      Response.json({ response: [{ vin: VIN, state }] })
+    );
+    await keepOnce(fixture);
+    const before = fixture.calls.length;
+    const history = (await fixture.run("tesla_history", {})) as {
+      observations: object[];
+    };
+    expect(history.observations).toMatchObject([
+      { state, detailStatus: "not_requested", measurements: {} },
+    ]);
+    expect(fixture.calls).toHaveLength(before);
+    expect(fixture.calls.map((url) => url.pathname)).toEqual([
+      "/api/1/vehicles",
+    ]);
+    expect(fixture.commands).toEqual([]);
+  }
+});
+
+test("online history reuses the same GET, requests useful state fields, and does not change legacy charging", async () => {
+  const time = Date.now();
+  const fixture = tesla(
+    (url, init) => {
+      expect(init.method ?? "GET").toBe("GET");
+      return Response.json({
+        response: url.pathname.endsWith("/vehicle_data")
+          ? {
+              vin: VIN,
+              state: "online",
+              charge_state: {
+                timestamp: time,
+                battery_level: 52,
+                charging_state: "Charging",
+                charge_energy_added: 4,
+                charger_power: 2,
+              },
+              drive_state: { timestamp: time, speed: 0, shift_state: "P" },
+              vehicle_state: {
+                timestamp: time,
+                odometer: 1000,
+                sentry_mode: false,
+              },
+              climate_state: { timestamp: time, is_climate_on: false },
+            }
+          : [{ vin: VIN, state: "online" }],
+      });
+    },
+    undefined,
+    () => time
+  );
+  await keepOnce(fixture);
+  const history = (await fixture.run("tesla_history", {})) as {
+    observations: { measurements: { charge: object; vehicle: object } }[];
+  };
+  expect(history.observations[0]!.measurements.charge).toMatchObject({
+    status: "new",
+    isFresh: true,
+    values: { batteryLevel: 52 },
+  });
+  expect(history.observations[0]!.measurements.vehicle).toMatchObject({
+    status: "new",
+    values: { sentryMode: false },
+  });
+  expect(fixture.calls.map((url) => url.pathname)).toEqual([
+    "/api/1/vehicles",
+    `/api/1/vehicles/${VIN}/vehicle_data`,
+  ]);
+  expect(fixture.calls[1]!.searchParams.get("endpoints")).toBe(
+    "charge_state;climate_state;drive_state;location_data;vehicle_state"
+  );
+  expect(await fixture.run("tesla_charges", {})).toMatchObject([
+    { ongoing: true, startBatteryLevel: 52, batteryKwh: 4 },
+  ]);
+  expect(fixture.commands).toEqual([]);
+});
+
+test("a failed data call stays online with an error, never a fabricated asleep observation or a wake", async () => {
+  const fixture = tesla((url) =>
+    url.pathname.endsWith("/vehicle_data")
+      ? Response.json({ error: "fixture data unavailable" }, { status: 408 })
+      : Response.json({ response: [{ vin: VIN, state: "online" }] })
+  );
+  await keepOnce(fixture);
+  const history = (await fixture.run("tesla_history", {})) as {
+    observations: object[];
+  };
+  expect(history.observations).toMatchObject([
+    { state: "online", detailStatus: "error", measurements: {} },
+  ]);
+  expect(fixture.calls).toHaveLength(2);
+  expect(fixture.commands).toEqual([]);
+});
+
+test("a failed state listing is an account-level unknown and never calls vehicle_data or wake_up", async () => {
+  const fixture = tesla(() =>
+    Response.json({ error: "fixture unavailable" }, { status: 503 })
+  );
+  await keepOnce(fixture);
+  const history = (await fixture.run("tesla_history", {})) as {
+    observations: object[];
+  };
+  expect(history.observations).toMatchObject([
+    { vin: null, state: "unknown", detailStatus: "error", measurements: {} },
+  ]);
+  expect(fixture.calls.map((url) => url.pathname)).toEqual(["/api/1/vehicles"]);
+  expect(fixture.commands).toEqual([]);
 });

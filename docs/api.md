@@ -514,6 +514,38 @@ the integration, and `connect` answers `400`. Tesla registers Golem's domain wit
 An integration with `connect: "phone"`, WhatsApp, links the person's number as a device. `connect` gives the code that
 the person enters on their phone, in Linked devices; then `sign-in` waits up to a minute for the link.
 
+#### Tesla history tool
+
+`tesla_history({ account?, vin?, from?, to?, afterId?, limit? })` reads only the selected credential's local
+history. It uses the same workspace membership and private/shared account selection as the other connector tools.
+It makes no Fleet API call and cannot wake a vehicle. The normal credential wrapper can refresh the account's
+OAuth token; this does not contact the car.
+
+- `from` is inclusive and `to` exclusive; both are ISO 8601 timestamps with a time zone. The default is the
+  last 72 hours. The interval must be positive and no longer than 31 days.
+- `limit` defaults to 500, with a maximum of 1000. Results are in insertion order. Use `nextAfterId` as
+  `afterId` and keep the returned `from`/`to` for the next page. A null cursor means the range is complete.
+- The response has `from`, `to`, `earliestObservedAt`, `latestObservedAt`, `sampling`, `retention`,
+  `nextAfterId` and `observations`. Coverage times include all retained data for that vehicle/account, not
+  just the page. A missing history file gives an empty result without creating one.
+- Each observation has `id`, `vin`, `observedAt` (state-list receipt), `receivedAt` (detail receipt),
+  `state` (online/asleep/offline/unknown), `detailStatus` (not_requested/received/error), and `measurements`.
+  A list/credential failure is an account-level unknown with null `vin`; it also appears in vehicle-filtered reads.
+  A detail failure retains the listed state with no measurement values. Neither error proves sleep.
+- Each charge/drive/vehicle/climate measurement has its own vehicle `sampledAt` and
+  `status` (new/cached/missing/invalid). Only a distinct, valid timestamp has `status: new` and `values`.
+  `isFresh` also requires a timestamp within two minutes of receipt. Missing, invalid and repeated timestamps
+  never become new SoC readings. Even a first-seen measurement can be old; use its own time, not the poll time.
+- Values include SoC percentage, charging state/power/session energy, speed/gear, odometer in km, Sentry and climate
+  flags when Tesla supplies them. A missing value is null. Coordinates are not retained.
+
+The existing keeper still checks every 30 minutes while idle and every 5 minutes during a charge. It lists states
+without waking cars, and only an already-online car gets a data GET. The same GET now includes the drive, vehicle
+and climate fields. There is no second poller, no wake call, and no notification routine. A sampled asleep state is
+not a sleep-duration guarantee: sleep, a drive or charging can occur between polls. Compare distinct battery
+measurements at their vehicle times; do not call the difference parked loss unless the other evidence supports it.
+History starts at deployment and is retained without automatic pruning. The legacy charge log is unchanged.
+
 ### Routines (`src/routines/`)
 
 | Request | Body | Response |
