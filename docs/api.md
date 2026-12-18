@@ -529,9 +529,10 @@ OAuth token; this does not contact the car.
   `nextAfterId` and `observations`. Coverage times include all retained data for that vehicle/account, not
   just the page. A missing history file gives an empty result without creating one.
 - Each observation has `id`, `vin`, `observedAt` (state-list receipt), `receivedAt` (detail receipt),
-  `state` (online/asleep/offline/unknown), `detailStatus` (not_requested/received/error), and `measurements`.
+  `state` (online/asleep/offline/unknown), `detailStatus` (cache_received/cache_unavailable/cache_error, or legacy not_requested/received/error), and `measurements`.
   A list/credential failure is an account-level unknown with null `vin`; it also appears in vehicle-filtered reads.
-  A detail failure retains the listed state with no measurement values. Neither error proves sleep.
+  A cache failure retains the listed state with no measurement values. Neither error proves sleep.
+  New cache reads use cache_received/cache_unavailable/cache_error; earlier received rows came from live reads.
 - Each charge/drive/vehicle/climate measurement has its own vehicle `sampledAt` and
   `status` (new/cached/missing/invalid). Only a distinct, valid timestamp has `status: new` and `values`.
   `isFresh` also requires a timestamp within two minutes of receipt. Missing, invalid and repeated timestamps
@@ -539,12 +540,22 @@ OAuth token; this does not contact the car.
 - Values include SoC percentage, charging state/power/session energy, speed/gear, odometer in km, Sentry and climate
   flags when Tesla supplies them. A missing value is null. Coordinates are not retained.
 
-The existing keeper still checks every 30 minutes while idle and every 5 minutes during a charge. It lists states
-without waking cars, and only an already-online car gets a data GET. The same GET now includes the drive, vehicle
-and climate fields. There is no second poller, no wake call, and no notification routine. A sampled asleep state is
-not a sleep-duration guarantee: sleep, a drive or charging can occur between polls. Compare distinct battery
+The existing keeper checks every 30 minutes while idle and every 5 minutes only when recent cache data shows
+charging. All read paths use only state endpoints and `vehicle_data_cached`, including while online or asleep.
+A strict read allowlist blocks live data, wake and command paths. There is no `wake` option on `tesla_vehicle`,
+no live fallback on any cache failure, no second poller, and no notification routine. A sampled asleep state is not
+a sleep-duration guarantee: sleep, a drive or charging can occur between polls. Compare distinct battery
 measurements at their vehicle times; do not call the difference parked loss unless the other evidence supports it.
-History starts at deployment and is retained without automatic pruning. The legacy charge log is unchanged.
+History is retained without automatic pruning. The charge log accepts only new, recent cache samples with session
+energy; cache gaps can miss sessions. Missing electrical readings make wall energy null. An `ongoing` session
+means the last observed session is unclosed, not that charging is happening now.
+
+`tesla_vehicle({ account?, vin? })` returns `dataSource: "server_cache"`, `cacheStatus`
+(available/unavailable/error), `observedAt` and, when available, `sampleTimes` and `freshness` for each block.
+Its top-level state comes from the current state endpoint, never the older cache. Missing cache can return an
+explicitly stale `lastSeen` from the legacy charge log; it never triggers a live request. All `tesla_command`
+and `tesla_open` actions now require the person's approval. Only that control path may wake or contact the car;
+routine scripts cannot invoke it.
 
 ### Routines (`src/routines/`)
 
@@ -829,7 +840,7 @@ Errors other than `401`, `204`, and `404` have the body `{ error: string }`.
   the machine when the turn is another person's, and from the turn's person otherwise; a command that dcg cannot judge
   waits too. Other commands, file reads, and file writes run at once.
 - A connector tool that acts as a person, such as `google_mail_send`, `google_mail_send_draft`,
-  `whatsapp_send`, `whatsapp_send_file`, or a `google_calendar_*_event` call with `notify`, waits for an approval before every call, which shows what it sends: from the person who added the credential that it uses while
+  `whatsapp_send`, `whatsapp_send_file`, `tesla_command`, `tesla_open`, or a `google_calendar_*_event` call with `notify`, waits for an approval before every call, which shows what it sends: from the person who added the credential that it uses while
   they are a member, else from the turn's person. `"turn"` allows only that call. A routine's script cannot call it.
 - An agent's work from a private chat (a person's own chat or a chat of their private topic) stays private by
   default. The agent takes it to a place that others see (`start_chat` in a shared topic, `send_to_chat` to a shared

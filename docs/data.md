@@ -50,10 +50,14 @@ data/
 ## Tesla history
 
 Each Tesla credential keeps `tesla-history.sqlite` in its own `data/integrations/<credential-id>/` folder.
-The existing keeper appends state observations and distinct vehicle measurements there. Indexes cover vehicle/time
+The existing keeper appends server-side state observations and distinct server-cache measurements there. Indexes cover vehicle/time
 and time-only reads; measurement timestamps are unique per vehicle and component. No observation is automatically
 pruned, and no older state is invented from the legacy last-sample file. Deleting a credential archives its folder
 under the existing credential rules. Back up this database with the other integration stores.
+
+Rows with cache_received/cache_unavailable/cache_error describe cache-only reads. Earlier received rows are retained
+as the live observations they were; they are not relabeled as passive. Cache data may be stale or missing and is
+never a reason to contact the car.
 
 The history keeps the vehicle identifier internally, but no GPS coordinates, tokens, or raw API errors. Access uses
 the credential's existing owner/shared rules. Queries span at most 31 days and return at most 1000 observations per

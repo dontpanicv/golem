@@ -60,68 +60,59 @@ test("the token's region names the Fleet API", () => {
   expect(() => regionOf("x.e30.x")).toThrow("Connect Tesla again");
 });
 
-test("a car that sleeps gives its state without waking; an online one gives its data in km", async () => {
+test("all vehicle reads use server cache even when asleep; stale cached state never overrides the current state", async () => {
   let state = "asleep";
-  const { run, calls } = tesla((url) =>
+  const timestamp = Date.now() - 3_600_000;
+  const fixture = tesla((url) =>
     Response.json({
-      response: url.pathname.endsWith("/vehicle_data")
+      response: url.pathname.endsWith("/vehicle_data_cached")
         ? {
             vin: VIN,
-            display_name: "Otloukanek",
-            state,
+            state: "online",
             charge_state: {
+              timestamp,
               battery_level: 70,
               battery_range: 200,
-              charging_state: "Charging",
-              charge_energy_added: 12.5,
+              charging_state: "Disconnected",
             },
-            climate_state: { is_climate_on: true, inside_temp: 19.5 },
-            vehicle_state: {
-              locked: true,
-              odometer: 10_000,
-              df: 0,
-              pf: 1,
-              rt: 0,
-            },
+            climate_state: { timestamp, is_climate_on: false },
+            vehicle_state: { timestamp, locked: true, odometer: 10_000 },
           }
-        : [{ vin: VIN, display_name: "Otloukanek", state }],
+        : [{ vin: VIN, state }],
     })
   );
-  expect(await run("tesla_vehicle", {})).toEqual({
-    vin: VIN,
-    name: "Otloukanek",
-    state: "asleep",
-    lastSeen: null,
-  });
-  expect(calls.map((url) => url.pathname)).toEqual(["/api/1/vehicles"]);
-  expect(calls[0]!.origin).toBe(EU);
-
-  state = "online";
-  const data = (await run("tesla_vehicle", {})) as {
-    battery: object;
-    charging: object;
-    climate: object;
-    vehicle: object;
-  };
-  expect(data.battery).toEqual({
-    level: 70,
-    rangeKm: 321.9,
-    chargeLimit: null,
-  });
-  expect(data.charging).toMatchObject({
-    state: "Charging",
-    energyAddedKwh: 12.5,
-  });
-  expect(data.climate).toMatchObject({ on: true, insideCelsius: 19.5 });
-  expect(data.vehicle).toMatchObject({
-    locked: true,
-    odometerKm: 16_093.4,
-    openDoors: ["pf"],
-    openTrunks: [],
-  });
-  expect(calls.at(-1)!.searchParams.get("endpoints")).toBe(
-    "charge_state;climate_state;drive_state;location_data;vehicle_state"
+  for (const next of ["asleep", "online", "offline"]) {
+    state = next;
+    const result = (await fixture.run("tesla_vehicle", { wake: true })) as {
+      sampleTimes: object;
+      freshness: object;
+    };
+    expect(result).toMatchObject({
+      state,
+      dataSource: "server_cache",
+      cacheStatus: "available",
+      battery: { level: 70, rangeKm: 321.9 },
+      vehicle: { locked: true, odometerKm: 16_093.4 },
+    });
+    expect(result.sampleTimes).toMatchObject({
+      charge_state: new Date(timestamp).toISOString(),
+    });
+    expect(result.freshness).toMatchObject({ charge_state: false });
+  }
+  expect(fixture.calls.map((url) => url.pathname)).toEqual(
+    Array.from({ length: 3 }, () => [
+      "/api/1/vehicles",
+      `/api/1/vehicles/${VIN}/vehicle_data_cached`,
+    ]).flat()
   );
+  expect(fixture.commands).toEqual([]);
+  const tool = fixture.connector.tools.find(
+    (entry) => entry.name === "tesla_vehicle"
+  )!;
+  expect(tool.parameters).toMatchObject({ additionalProperties: false });
+  expect(
+    (tool.parameters as { properties: object }).properties
+  ).not.toHaveProperty("wake");
 });
 
 test("a command wakes a sleeping car, then tesla-control signs it", async () => {
@@ -319,11 +310,12 @@ test("a session at a fast charger has no kWh from the wall", () => {
 test("the charge log keeps what it sees, and gives the session that goes on", async () => {
   const { connector, store, run } = tesla((url) =>
     Response.json({
-      response: url.pathname.endsWith("/vehicle_data")
+      response: url.pathname.endsWith("/vehicle_data_cached")
         ? {
             vin: VIN,
             state: "online",
             charge_state: {
+              timestamp: Date.now(),
               charging_state: "Charging",
               battery_level: 50,
               charge_energy_added: 4,
@@ -365,12 +357,20 @@ test("the charge log keeps what it sees, and gives the session that goes on", as
 /** Run one existing keeper tick, with fixture responses and no Tesla connection. */
 async function keepOnce(fixture: ReturnType<typeof tesla>): Promise<void> {
   const { connector, store } = fixture;
+  const previous = (await fixture.run("tesla_history", {})) as {
+    observations: object[];
+  };
   connector.keeper!.keep(store, async () => TOKEN);
-  // A local history write marks the completed poll; wait only for this fixture, not another scheduled tick.
+  // Wait for this fixture's next local observation, not another scheduled tick.
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (existsSync(join(store, "tesla-history.sqlite"))) {
-      connector.keeper!.close();
-      return;
+      const history = (await fixture.run("tesla_history", {})) as {
+        observations: object[];
+      };
+      if (history.observations.length > previous.observations.length) {
+        connector.keeper!.close();
+        return;
+      }
     }
     await Bun.sleep(5);
   }
@@ -378,10 +378,12 @@ async function keepOnce(fixture: ReturnType<typeof tesla>): Promise<void> {
   throw new Error("The fixture keeper did not record its first observation.");
 }
 
-test("the existing keeper records asleep and offline without a data call or wake; local history needs no Fleet call", async () => {
+test("the existing keeper records asleep and offline using only state and cache; local history needs no Fleet call", async () => {
   for (const state of ["asleep", "offline"]) {
-    const fixture = tesla(() =>
-      Response.json({ response: [{ vin: VIN, state }] })
+    const fixture = tesla((url) =>
+      url.pathname.endsWith("/vehicle_data_cached")
+        ? Response.json({ error: "cache unavailable" }, { status: 404 })
+        : Response.json({ response: [{ vin: VIN, state }] })
     );
     await keepOnce(fixture);
     const before = fixture.calls.length;
@@ -389,23 +391,25 @@ test("the existing keeper records asleep and offline without a data call or wake
       observations: object[];
     };
     expect(history.observations).toMatchObject([
-      { state, detailStatus: "not_requested", measurements: {} },
+      { state, detailStatus: "cache_unavailable", measurements: {} },
     ]);
     expect(fixture.calls).toHaveLength(before);
     expect(fixture.calls.map((url) => url.pathname)).toEqual([
       "/api/1/vehicles",
+      `/api/1/vehicles/${VIN}/vehicle_data_cached`,
     ]);
     expect(fixture.commands).toEqual([]);
   }
 });
 
-test("online history reuses the same GET, requests useful state fields, and does not change legacy charging", async () => {
+test("online history uses only the cache GET and timestamped charge data", async () => {
   const time = Date.now();
   const fixture = tesla(
     (url, init) => {
       expect(init.method ?? "GET").toBe("GET");
+      expect(init.redirect).toBe("error");
       return Response.json({
-        response: url.pathname.endsWith("/vehicle_data")
+        response: url.pathname.endsWith("/vehicle_data_cached")
           ? {
               vin: VIN,
               state: "online",
@@ -445,20 +449,18 @@ test("online history reuses the same GET, requests useful state fields, and does
   });
   expect(fixture.calls.map((url) => url.pathname)).toEqual([
     "/api/1/vehicles",
-    `/api/1/vehicles/${VIN}/vehicle_data`,
+    `/api/1/vehicles/${VIN}/vehicle_data_cached`,
   ]);
-  expect(fixture.calls[1]!.searchParams.get("endpoints")).toBe(
-    "charge_state;climate_state;drive_state;location_data;vehicle_state"
-  );
+  expect(fixture.calls[1]!.search).toBe("");
   expect(await fixture.run("tesla_charges", {})).toMatchObject([
     { ongoing: true, startBatteryLevel: 52, batteryKwh: 4 },
   ]);
   expect(fixture.commands).toEqual([]);
 });
 
-test("a failed data call stays online with an error, never a fabricated asleep observation or a wake", async () => {
+test("a failed cache stays online with an error, never a fabricated asleep observation or a live fallback", async () => {
   const fixture = tesla((url) =>
-    url.pathname.endsWith("/vehicle_data")
+    url.pathname.endsWith("/vehicle_data_cached")
       ? Response.json({ error: "fixture data unavailable" }, { status: 408 })
       : Response.json({ response: [{ vin: VIN, state: "online" }] })
   );
@@ -467,7 +469,7 @@ test("a failed data call stays online with an error, never a fabricated asleep o
     observations: object[];
   };
   expect(history.observations).toMatchObject([
-    { state: "online", detailStatus: "error", measurements: {} },
+    { state: "online", detailStatus: "cache_error", measurements: {} },
   ]);
   expect(fixture.calls).toHaveLength(2);
   expect(fixture.commands).toEqual([]);
@@ -486,4 +488,159 @@ test("a failed state listing is an account-level unknown and never calls vehicle
   ]);
   expect(fixture.calls.map((url) => url.pathname)).toEqual(["/api/1/vehicles"]);
   expect(fixture.commands).toEqual([]);
+});
+
+test("cache misses, unsupported responses, service errors, malformed data and network failures never fall back to a live read", async () => {
+  for (const failure of [
+    404,
+    412,
+    408,
+    429,
+    500,
+    "network",
+    "malformed",
+  ] as const) {
+    const fixture = tesla((url) => {
+      if (!url.pathname.endsWith("/vehicle_data_cached")) {
+        return Response.json({ response: [{ vin: VIN, state: "online" }] });
+      }
+      if (failure === "network") {
+        throw new TypeError("fixture network error");
+      }
+      if (failure === "malformed") {
+        return Response.json({ response: null });
+      }
+      return Response.json(
+        { error: "fixture cache failure" },
+        { status: failure }
+      );
+    });
+    const result = await fixture.run("tesla_vehicle", { wake: true });
+    expect(result).toMatchObject({
+      state: "online",
+      cacheStatus: failure === 404 || failure === 412 ? "unavailable" : "error",
+      lastSeen: null,
+    });
+    expect(fixture.calls.map((url) => url.pathname)).toEqual([
+      "/api/1/vehicles",
+      `/api/1/vehicles/${VIN}/vehicle_data_cached`,
+    ]);
+    expect(fixture.commands).toEqual([]);
+  }
+});
+
+test("unsafe read paths are rejected before HTTP and every command requires the person's approval", async () => {
+  const fixture = tesla(() => {
+    throw new Error("No HTTP expected.");
+  });
+  await expect(
+    fixture.run("tesla_vehicle", { vin: "TEST/vehicle_data" })
+  ).rejects.toThrow("not sleep-safe");
+  expect(fixture.calls).toEqual([]);
+  const command = fixture.connector.tools.find(
+    (entry) => entry.name === "tesla_command"
+  )!;
+  expect(
+    await command.approval!({ command: "climate_on" }, "", undefined)
+  ).toContain("can wake");
+});
+
+test("repeated and stale cache samples do not extend charge sessions; fresh samples use vehicle times and missing wall fields never claim zero wall energy", async () => {
+  let now = Date.now() - 3_600_000;
+  const firstTime = now;
+  let sampledAt = now;
+  let energy = 4;
+  const fixture = tesla(
+    (url) =>
+      Response.json({
+        response: url.pathname.endsWith("/vehicle_data_cached")
+          ? {
+              vin: VIN,
+              state: "online",
+              charge_state: {
+                timestamp: sampledAt,
+                charging_state: "Charging",
+                charge_energy_added: energy,
+                battery_level: 50 + energy,
+              },
+            }
+          : [{ vin: VIN, state: "online" }],
+      }),
+    undefined,
+    () => now
+  );
+  await keepOnce(fixture);
+  now += 300_000;
+  await keepOnce(fixture);
+  let charges = (await fixture.run("tesla_charges", {})) as {
+    start: string;
+    end: string;
+    batteryKwh: number;
+    wallKwh: number | null;
+  }[];
+  expect(charges[0]).toMatchObject({
+    start: new Date(firstTime).toISOString(),
+    end: new Date(firstTime).toISOString(),
+    batteryKwh: 4,
+  });
+  now += 300_000;
+  sampledAt = now - 1000;
+  energy = 6;
+  await keepOnce(fixture);
+  charges = (await fixture.run("tesla_charges", {})) as typeof charges;
+  expect(charges[0]).toMatchObject({
+    end: new Date(sampledAt).toISOString(),
+    batteryKwh: 6,
+    wallKwh: null,
+  });
+  const result = (await fixture.run("tesla_history", {})) as {
+    observations: {
+      detailStatus: string;
+      measurements: { charge: { status: string; isFresh: boolean } };
+    }[];
+  };
+  expect(result.observations.map((row) => row.detailStatus)).toEqual([
+    "cache_received",
+    "cache_received",
+    "cache_received",
+  ]);
+  expect(result.observations[1]!.measurements.charge).toMatchObject({
+    status: "cached",
+    isFresh: false,
+  });
+  expect(fixture.calls).toHaveLength(6);
+  expect(fixture.commands).toEqual([]);
+});
+
+test("a stale cached Charging state creates no live charge session or invented energy", async () => {
+  const now = Date.now();
+  const fixture = tesla(
+    (url) =>
+      Response.json({
+        response: url.pathname.endsWith("/vehicle_data_cached")
+          ? {
+              vin: VIN,
+              state: "online",
+              charge_state: {
+                timestamp: now - 3_600_000,
+                charging_state: "Charging",
+                charge_energy_added: 4,
+                battery_level: 70,
+              },
+            }
+          : [{ vin: VIN, state: "online" }],
+      }),
+    undefined,
+    () => now
+  );
+  await keepOnce(fixture);
+  expect(await fixture.run("tesla_charges", {})).toEqual([]);
+  const result = (await fixture.run("tesla_history", {})) as {
+    observations: { measurements: { charge: object } }[];
+  };
+  expect(result.observations[0]!.measurements.charge).toMatchObject({
+    status: "new",
+    isFresh: false,
+    values: { batteryLevel: 70 },
+  });
 });

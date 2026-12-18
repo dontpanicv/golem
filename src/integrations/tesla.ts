@@ -44,7 +44,7 @@ const IDLE_MS = 30 * 60 * 1000;
 const CHARGING_MS = 5 * 60 * 1000;
 const KM_PER_MILE = 1.609_344;
 
-/** The commands that act without the person's approval, and the arguments of tesla-control for each. */
+/** The commands that the person approves, and the arguments of tesla-control for each. */
 const COMMANDS = {
   climate_on: () => ["climate-on"],
   climate_off: () => ["climate-off"],
@@ -108,7 +108,7 @@ interface Vehicle {
   readonly state: string;
 }
 
-/** The parts of `vehicle_data` that Golem reads; the Fleet API gives distances in miles. */
+/** The server cache's data blocks; the Fleet API gives distances in miles. */
 interface VehicleData extends Vehicle {
   readonly charge_state?: Record<string, unknown>;
   readonly climate_state?: Record<string, unknown>;
@@ -128,6 +128,8 @@ export interface Sample {
   readonly amps: number;
   readonly phases: number;
   readonly fastCharger: boolean;
+  /** False when the server cache omitted the electrical readings needed for a wall-energy estimate. */
+  readonly wallAvailable?: boolean;
   readonly latitude: number | null;
   readonly longitude: number | null;
 }
@@ -143,6 +145,7 @@ interface Session {
   /** The kWh from the wall, and into the battery, between the first and the last sample while the car charged. */
   readonly wallKwh: number;
   readonly seenKwh: number;
+  readonly wallKnown?: boolean;
 }
 
 /** What the log keeps of each car. */
@@ -203,9 +206,18 @@ export function teslaConnector(options: TeslaOptions): Connector {
   const fleet = <Result>(
     token: string,
     path: string,
-    signal: AbortSignal | undefined,
-    body?: unknown
-  ) => call<Result>(request, token, path, signal, body);
+    signal: AbortSignal | undefined
+  ) => {
+    // These server-side reads cannot reach a car. Never add live vehicle_data or a read-to-live fallback here.
+    if (
+      !/^api\/1\/vehicles(?:\/[A-Za-z0-9_-]+(?:\/vehicle_data_cached)?)?$/.test(
+        path
+      )
+    ) {
+      throw new Error("This Tesla read path is not sleep-safe.");
+    }
+    return call<Result>(request, token, path, signal);
+  };
 
   /** The car of `vin`, else the only car of the account. */
   async function vehicle(
@@ -236,7 +248,7 @@ export function teslaConnector(options: TeslaOptions): Connector {
     if (car.state === "online") {
       return;
     }
-    await fleet(token, `api/1/vehicles/${car.vin}/wake_up`, signal, {});
+    await call(request, token, `api/1/vehicles/${car.vin}/wake_up`, signal, {});
     for (const deadline = Date.now() + WAKE_MS; Date.now() < deadline; ) {
       await pause(3000);
       const { state } = await fleet<Vehicle>(
@@ -285,13 +297,15 @@ export function teslaConnector(options: TeslaOptions): Connector {
     return { done: true, vin: car.vin };
   }
 
-  const log = chargeLog(fleet, options.now ?? Date.now);
+  const cache = (token: string, vin: string, signal?: AbortSignal) =>
+    cachedVehicle(fleet, token, vin, signal);
+  const log = chargeLog(fleet, cache, options.now ?? Date.now);
   const redirectUrl = `https://${options.domain}/golem-sign-in`;
   return {
     id: "tesla",
     name: "Tesla",
     description:
-      "The person's Tesla cars: battery, charging, climate, location, and locks, and the non-waking state/battery history and charge sessions that Golem logs, with the kWh into the battery and from the wall. Preheat or cool the car, set charging, and lock it; unlocking and opening ask the person first.",
+      "The person's Tesla cars: battery, charging, climate, location, and locks, and the server-cache-only state/battery history and charge sessions that Golem logs, with the kWh into the battery and from the wall. Preheat or cool the car, set charging, and lock it; every command asks the person first because it can wake the car.",
     secretLabel: null,
     oauth: AUTH,
     oauthEndpoints: {
@@ -365,7 +379,7 @@ export function teslaConnector(options: TeslaOptions): Connector {
       {
         name: "tesla_vehicles",
         description:
-          "The cars of the account, each with its `vin`, name, and `state`: `online`, `asleep`, or `offline`. It does not wake them.",
+          "The cars of the account, each with its `vin`, name, and `state`: `online`, `asleep`, or `offline`. This server-side state read never contacts the car or resets its inactivity timer.",
         parameters: Type.Object({}),
         execute: async (_, secret, signal) =>
           (
@@ -383,52 +397,57 @@ export function teslaConnector(options: TeslaOptions): Connector {
       {
         name: "tesla_vehicle",
         description:
-          "A car's battery, charging, climate, location, locks, doors, windows, and tires, in km, °C, and bar. A car that sleeps gives its state and what the charge log last saw, unless `wake` is true; Tesla bills a wake more than other calls.",
-        parameters: Type.Object({
-          vin: Type.Optional(
-            Type.String({
-              description: "The car; the only one when not given.",
-            })
-          ),
-          wake: Type.Optional(Type.Boolean()),
-        }),
-        execute: async ({ vin, wake }, secret, signal) => {
+          "The current server-side vehicle state and Tesla's cached battery, charging, climate, location, locks, doors, windows and tires. Never contacts or wakes the car, even when it is online. Cache values can be hours old or absent: sampleTimes and freshness describe each data block, not the current state. An unsupported or failed cache returns cacheStatus, with no live fallback. There is no wake option.",
+        parameters: Type.Object(
+          {
+            vin: Type.Optional(
+              Type.String({
+                description: "The car; the only one when not given.",
+              })
+            ),
+          },
+          { additionalProperties: false }
+        ),
+        execute: async ({ vin }, secret, signal) => {
           const { store, secret: token } = account(secret);
           const car = await vehicle(token, vin, signal);
-          if (car.state !== "online" && !wake) {
-            const last = readLog(store).cars[car.vin]?.last;
+          const observedAt = Date.now();
+          const result = await cache(token, car.vin, signal);
+          if (result.data) {
             return {
-              vin: car.vin,
-              name: car.display_name ?? null,
-              state: car.state,
-              lastSeen: last
-                ? {
-                    time: new Date(last.time).toISOString(),
-                    batteryLevel: last.batteryLevel,
-                    charging: last.state,
-                    latitude: last.latitude,
-                    longitude: last.longitude,
-                  }
-                : null,
+              ...summary({ ...result.data, ...car }),
+              dataSource: "server_cache",
+              cacheStatus: result.status,
+              observedAt: new Date(observedAt).toISOString(),
+              ...cacheTimes(result.data, Date.now()),
             };
           }
-          await awake(token, car, signal);
-          return summary(
-            await fleet<VehicleData>(
-              token,
-              `api/1/vehicles/${car.vin}/vehicle_data?${new URLSearchParams({
-                endpoints:
-                  "charge_state;climate_state;drive_state;location_data;vehicle_state",
-              })}`,
-              signal
-            )
-          );
+          const last = readLog(store).cars[car.vin]?.last;
+          return {
+            vin: car.vin,
+            name: car.display_name ?? null,
+            state: car.state,
+            dataSource: "server_cache",
+            cacheStatus: result.status,
+            observedAt: new Date(observedAt).toISOString(),
+            lastSeen: last
+              ? {
+                  time: new Date(last.time).toISOString(),
+                  batteryLevel: last.batteryLevel,
+                  charging: last.state,
+                  latitude: last.latitude,
+                  longitude: last.longitude,
+                  isFresh: false,
+                  source: "legacy_charge_log",
+                }
+              : null,
+          };
         },
       },
       {
         name: "tesla_command",
         description:
-          "Sends a command to a car, and wakes it first when it sleeps. `climate_on` preheats or cools the cabin to the set temperature. `set_temperature` takes `celsius`, `seat_heater` takes `seat` and `level`, `steering_wheel_heater` takes `on`, `charge_limit` takes `percent` (50–100), and `charge_amps` takes `amps`.",
+          "Sends a command only after the person approves it; this can wake the car and prevent sleep. `climate_on` preheats or cools the cabin to the set temperature. `set_temperature` takes `celsius`, `seat_heater` takes `seat` and `level`, `steering_wheel_heater` takes `on`, `charge_limit` takes `percent` (50–100), and `charge_amps` takes `amps`.",
         parameters: Type.Object({
           command: Type.Union(
             Object.keys(COMMANDS).map((name) => Type.Literal(name))
@@ -457,6 +476,8 @@ export function teslaConnector(options: TeslaOptions): Connector {
           percent: Type.Optional(Type.Integer({ minimum: 50, maximum: 100 })),
           amps: Type.Optional(Type.Integer({ minimum: 1, maximum: 48 })),
         }),
+        approval: ({ command, vin }) =>
+          `Send ${command} to the Tesla${vin ? ` ${vin}` : ""}. This can wake the car and prevent sleep.`,
         execute: async ({ command: name, vin, ...rest }, secret, signal) =>
           send(
             secret,
@@ -488,7 +509,7 @@ export function teslaConnector(options: TeslaOptions): Connector {
       {
         name: "tesla_history",
         description:
-          "The selected account's local, non-waking vehicle history. Default: last 72 hours; at most 31 days and 1000 observations per page, in insertion order. Use nextAfterId with the same from/to for the next page. All observations are kept. observedAt is the state-list time; sampledAt is each vehicle measurement's own time. Only status=new has measurement values; isFresh also requires a timestamp within 2 minutes of receipt. Cached or missing data is not a new battery reading. Point observations do not prove continuous sleep or exclude drives between polls. An unknown account-level row or detailStatus=error is not sleep. This tool never calls the car.",
+          "The selected account's local, non-waking vehicle history. Default: last 72 hours; at most 31 days and 1000 observations per page, in insertion order. Use nextAfterId with the same from/to for the next page. All observations are kept. observedAt is the state-list time; sampledAt is each vehicle measurement's own time. Only status=new has measurement values; isFresh also requires a timestamp within 2 minutes of receipt. Cached or missing data is not a new battery reading. Point observations do not prove continuous sleep or exclude drives between polls. cache_received means data came from Tesla's server cache. cache_unavailable/cache_error and an unknown account-level row or detailStatus=error are not sleep. This tool never calls the car.",
         parameters: Type.Object({
           vin: Type.Optional(Type.String()),
           from: Type.Optional(
@@ -510,7 +531,7 @@ export function teslaConnector(options: TeslaOptions): Connector {
       {
         name: "tesla_charges",
         description:
-          "The charge sessions that Golem logged, oldest first, with the place, the battery levels, the kWh into the battery, and the kWh from the wall, which Golem adds up from the charger's volts, amps, and phases. A session that goes on has `ongoing`. Golem looks at each car every 30 minutes, so a session can start up to 30 minutes before its `start`; its kWh are whole.",
+          "The charge sessions that Golem logged, oldest first, with the place, the battery levels, the kWh into the battery, and the kWh from the wall, which Golem adds up from the charger's volts, amps, and phases. An unclosed last-observed session has `ongoing`, not a live confirmation. Cache gaps can miss sessions and energy; no live fallback is used. Golem looks at each car every 30 minutes, so a session can start up to 30 minutes before its `start`; its kWh are whole.",
         parameters: Type.Object({
           vin: Type.Optional(Type.String()),
           from: Type.Optional(
@@ -541,6 +562,8 @@ async function call<Result>(
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const response = await request(new URL(path, `${regionOf(token)}/`), {
     method: body === undefined ? "GET" : "POST",
+    // Do not let a redirect turn a server-cache read into a request to an unsafe endpoint.
+    redirect: "error",
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
@@ -553,13 +576,95 @@ async function call<Result>(
     error?: string;
   };
   if (!response.ok || answer.response === undefined) {
-    throw new Error(
+    throw new FleetError(
+      response.status,
       response.status === 408
         ? "The car sleeps or has no signal."
         : `Tesla answered ${response.status}: ${answer.error ?? "no data"}`
     );
   }
   return answer.response;
+}
+
+const CACHE_STATUS = {
+  available: "cache_received",
+  unavailable: "cache_unavailable",
+  error: "cache_error",
+} as const;
+
+interface CachedVehicle {
+  readonly status: "available" | "unavailable" | "error";
+  readonly data?: VehicleData;
+}
+
+class FleetError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+/** A cache miss, unsupported car, timeout or other error never permits contact with the car. */
+async function cachedVehicle(
+  fleet: <Result>(
+    token: string,
+    path: string,
+    signal: AbortSignal | undefined
+  ) => Promise<Result>,
+  token: string,
+  vin: string,
+  signal?: AbortSignal
+): Promise<CachedVehicle> {
+  try {
+    const data = await fleet<VehicleData>(
+      token,
+      `api/1/vehicles/${vin}/vehicle_data_cached`,
+      signal
+    );
+    return data && typeof data === "object" && !Array.isArray(data)
+      ? { status: "available", data }
+      : { status: "error" };
+  } catch (error) {
+    return {
+      status:
+        error instanceof FleetError &&
+        (error.status === 404 || error.status === 412)
+          ? "unavailable"
+          : "error",
+    };
+  }
+}
+
+function cacheTimes(data: VehicleData, receivedAt: number) {
+  const parts = [
+    "charge_state",
+    "drive_state",
+    "vehicle_state",
+    "climate_state",
+  ] as const;
+  const sampleTimes: Record<string, string | null> = {};
+  const freshness: Record<string, boolean> = {};
+  for (const part of parts) {
+    const time = vehicleTime(data[part], receivedAt);
+    sampleTimes[part] = time === null ? null : new Date(time).toISOString();
+    freshness[part] = time !== null && Math.abs(receivedAt - time) <= 120_000;
+  }
+  return { sampleTimes, freshness };
+}
+
+function vehicleTime(
+  part: Record<string, unknown> | undefined,
+  receivedAt: number
+): number | null {
+  const time = part?.timestamp;
+  return typeof time === "number" &&
+    Number.isSafeInteger(time) &&
+    time > 0 &&
+    time <= receivedAt + 60_000
+    ? time
+    : null;
 }
 
 /** The Fleet API of the account's region, from the audiences of its token, as tesla-control finds it. */
@@ -668,6 +773,11 @@ function chargeLog(
     path: string,
     signal: AbortSignal | undefined
   ) => Promise<Result>,
+  cache: (
+    token: string,
+    vin: string,
+    signal?: AbortSignal
+  ) => Promise<CachedVehicle>,
   now: () => number
 ): {
   keeper: Keeper;
@@ -685,29 +795,30 @@ function chargeLog(
     const vehicles = await fleet<Vehicle[]>(token, "api/1/vehicles", undefined);
     const observedAt = now();
     const log = readLog(store);
+    let chargingObserved = false;
     for (const car of vehicles) {
-      let sample: Sample | null = null;
-      if (car.state === "online") {
-        let data: VehicleData;
-        try {
-          data = await fleet<VehicleData>(
-            token,
-            `api/1/vehicles/${car.vin}/vehicle_data?${new URLSearchParams({
-              endpoints:
-                "charge_state;climate_state;drive_state;location_data;vehicle_state",
-            })}`,
-            undefined
-          );
-        } catch {
-          // A failed read does not prove sleep. Keep the listed state and the failure, without old battery data.
-          keepObservation(store, car, observedAt, now(), "error");
-          continue;
-        }
-        const receivedAt = now();
-        keepObservation(store, car, observedAt, receivedAt, "received", data);
-        sample = sampleOf(data, receivedAt);
-      } else {
-        keepObservation(store, car, observedAt, now(), "not_requested");
+      const result = await cache(token, car.vin);
+      const receivedAt = now();
+      keepObservation(
+        store,
+        car,
+        observedAt,
+        receivedAt,
+        CACHE_STATUS[result.status],
+        result.data
+      );
+      const sample =
+        car.state === "online"
+          ? freshCacheSample(result.data, receivedAt)
+          : null;
+      chargingObserved ||=
+        sample?.state === "Charging" || sample?.state === "Starting";
+      // A repeated, old or missing cache sample must not extend or end an online charge session.
+      if (
+        car.state === "online" &&
+        (!sample || sample.time <= (log.cars[car.vin]?.last?.time ?? 0))
+      ) {
+        continue;
       }
       const { car: next, charge } = chargeStep(log.cars[car.vin] ?? {}, sample);
       log.cars[car.vin] = next;
@@ -719,9 +830,7 @@ function chargeLog(
       }
     }
     writeFileSync(join(store, "tesla.json"), JSON.stringify(log));
-    return Object.values(log.cars).some((car) => car.session)
-      ? CHARGING_MS
-      : IDLE_MS;
+    return chargingObserved ? CHARGING_MS : IDLE_MS;
   }
 
   return {
@@ -801,6 +910,25 @@ function readLog(store: string): { cars: Record<string, CarLog> } {
     : { cars: {} };
 }
 
+/** Charge sessions use only recent, timestamped cache measurements, never poll receipt times. */
+function freshCacheSample(
+  data: VehicleData | undefined,
+  receivedAt: number
+): Sample | null {
+  const time = vehicleTime(data?.charge_state, receivedAt);
+  // The cache is a subset. Absent session energy must not become an invented zero-energy sample.
+  if (
+    typeof data?.charge_state?.charging_state !== "string" ||
+    typeof data.charge_state.charge_energy_added !== "number" ||
+    !Number.isFinite(data.charge_state.charge_energy_added)
+  ) {
+    return null;
+  }
+  return data && time !== null && Math.abs(receivedAt - time) <= 120_000
+    ? sampleOf(data, time)
+    : null;
+}
+
 /** What the log keeps of a car's data. */
 function sampleOf(data: VehicleData, time: number): Sample {
   const charge = data.charge_state ?? {};
@@ -824,6 +952,11 @@ function sampleOf(data: VehicleData, time: number): Sample {
         ? measured
         : Number(charge.charger_phases) || 1,
     fastCharger: charge.fast_charger_present === true,
+    wallAvailable: [
+      charge.charger_voltage,
+      charge.charger_actual_current,
+      charge.charger_power,
+    ].every((value) => typeof value === "number" && Number.isFinite(value)),
     latitude: typeof drive.latitude === "number" ? drive.latitude : null,
     longitude: typeof drive.longitude === "number" ? drive.longitude : null,
   };
@@ -874,6 +1007,7 @@ function opened(car: CarLog, sample: Sample): Session {
     last: sample,
     wallKwh: 0,
     seenKwh: 0,
+    wallKnown: sample.wallAvailable !== false,
   };
 }
 
@@ -887,6 +1021,7 @@ function extended(session: Session, sample: Sample): Session {
     wallKwh:
       session.wallKwh + ((wallKw(session.last) + wallKw(sample)) / 2) * hours,
     seenKwh: sample.energyAdded - session.first.energyAdded,
+    wallKnown: session.wallKnown !== false && sample.wallAvailable !== false,
   };
 }
 
@@ -917,7 +1052,7 @@ function finish(session: Session): Charge {
     endBatteryLevel: last.batteryLevel,
     batteryKwh: round(batteryKwh),
     wallKwh:
-      first.fastCharger || seenKwh < 0.5
+      first.fastCharger || session.wallKnown === false || seenKwh < 0.5
         ? null
         : round((batteryKwh * session.wallKwh) / seenKwh),
     volts: last.volts,

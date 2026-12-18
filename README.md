@@ -197,7 +197,7 @@ setup of each one.
 | Home Assistant | Read and control the home | Long-lived access token |
 | Netatmo | Weather station and thermostat | Netatmo sign-in |
 | Salus | Heating | Email and password ([salus-it500-cloud](https://github.com/Peterka35/salus-it500-cloud)) |
-| Tesla | Car state, non-waking state/battery history, charging history, open the car after approval | Tesla Fleet API sign-in, [vehicle-command](https://github.com/teslamotors/vehicle-command) |
+| Tesla | Server-cache-only state/battery history, charging history, all commands after approval | Tesla Fleet API sign-in, [vehicle-command](https://github.com/teslamotors/vehicle-command) |
 | Rohlík | Groceries | Rohlík's MCP server |
 | Plaud | Recordings and their notes | Plaud's MCP server |
 | T3 Code | Start and follow coding threads in a project on the person's machine | The MCP server of their own T3 Code |

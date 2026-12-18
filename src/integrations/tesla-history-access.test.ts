@@ -91,6 +91,15 @@ test("Tesla history uses the selected account's store, checks membership and res
       tool.execute({ account: "Bob car" }, { userId: alice.id })
     ).rejects.toThrow();
     await expect(tool.execute({}, { userId: outsider.id })).rejects.toThrow();
+    const command = (await integrations.tools(workspaceId)).find(
+      (each) => each.name === "tesla_command"
+    )!;
+    await expect(
+      command.execute({ command: "climate_on" }, { userId: alice.id })
+    ).rejects.toThrow("Only an agent in a chat");
+    await expect(
+      command.execute({ command: "climate_on" }, { userId: null })
+    ).rejects.toThrow();
     integrations.setShared(workspaceId, bob, other.id, true);
     expect(
       await tool.execute({ account: "Bob car" }, { userId: alice.id })

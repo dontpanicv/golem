@@ -105,12 +105,15 @@ Golem tries a refused password again without them.
 
 ## Tesla
 
-Agents read the person's Tesla cars through Tesla's Fleet API: the battery, charging, climate, location, locks, doors,
-windows, and tires. They preheat or cool the car, set the seat and steering wheel heaters, start and stop charging, set
-the charge limit and the amps, open and close the charge port, lock the car, close the windows, and turn on Sentry
-Mode. Unlocking, opening the trunk or frunk, venting the windows, and turning off Sentry Mode wait until the person
-allows each one, and a routine's script cannot do them. A command wakes a car that sleeps; reading does not, unless the
-agent asks.
+Agents read only Tesla's server-side state and `vehicle_data_cached`. Neither the keeper nor a read tool calls
+live `vehicle_data`, even when the car is online. Read paths have a strict allowlist. There is no wake option on
+`tesla_vehicle` and no live fallback after a missing, unsupported or failed cache. Cache data can be hours old,
+missing fields, or unavailable; every data block keeps its timestamp and freshness. A cached online state never
+overrides the current server-side state.
+
+Every control command waits for the person's approval because it can wake the car and prevent sleep. This includes
+climate, charging, locks, windows and Sentry, not only unlocking and opening. A routine's script cannot send these
+commands. Waking and signed commands exist only on this explicit, approved control path.
 
 Cars since late 2023 take only commands that are signed with a key that the person added in the Tesla app. Golem
 makes its key once, in `data/integrations/tesla/`, and serves its public key at
@@ -124,11 +127,13 @@ git clone https://github.com/teslamotors/vehicle-command && cd vehicle-command
 go build -o /opt/homebrew/bin/tesla-control ./cmd/tesla-control
 ```
 
-While Golem runs, it logs the charge sessions of each Tesla account in its store: it looks at each car every 30 minutes
-without waking it, and every 5 minutes while the car charges. A session has the place, the battery levels, the kWh into
-the battery, which the car counts, and the kWh from the wall, which Golem adds up from the charger's volts, amps, and
-phases, as TeslaMate does; it is `null` at a fast charger. Golem can see a session up to 30 minutes after it started;
-the kWh still count the whole session.
+The existing keeper checks each account every 30 minutes, or every 5 minutes when a recent cache measurement shows
+charging. Both paths use only state and cache. It appends state and battery observations to the credential's local
+history. Cache errors are not sleep, and repeated timestamps are not new battery measurements. No poll contacts the
+car, so the data can have gaps. The charge log accepts only new, recent, timestamped cache samples with session
+energy; missing electrical fields make wall energy null, never a zero estimate. A stale Charging value does not
+keep the 5-minute schedule active. An unclosed session is only the last observed session, not a live confirmation.
+See `tesla_history` in `docs/api.md` and the retention rules in `docs/data.md`.
 
 Tesla bills each call to the Fleet API, after a free credit each month: in 2026, about $10, which covers the log and
 some commands each day for one car. Tesla shows the use on developer.tesla.com.

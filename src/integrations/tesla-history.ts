@@ -53,7 +53,13 @@ export function recordTeslaObservation(
   car: HistoryVehicle | null,
   observedAt: number,
   receivedAt: number,
-  detail: "not_requested" | "received" | "error",
+  detail:
+    | "not_requested"
+    | "received"
+    | "error"
+    | "cache_received"
+    | "cache_unavailable"
+    | "cache_error",
   data?: HistoryVehicle
 ): void {
   mkdirSync(store, { recursive: true, mode: 0o700 });
