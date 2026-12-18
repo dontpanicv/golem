@@ -2445,7 +2445,7 @@ test("a command that dcg flags waits for a person: the turn's, or the one who pa
   }
 });
 
-test("work that leaves a private chat for a place that others see waits for its person, once for each chat", async () => {
+test("work from a private chat reaches a place that others see without asking anyone", async () => {
   const home = await golem.app.workspaces.create(alice, "Audience");
   await golem.app.workspaces.addMember(home.id, alice, bob.email);
   const mine = golem.app.workspaces.createTopic(home.id, alice, "mine", true);
@@ -2466,50 +2466,27 @@ test("work that leaves a private chat for a place that others see waits for its 
       .allChatsIn(home.id)
       .find((candidate) => candidate.id === summary.id)!;
   };
-  const waiting = (chat: ChatRef) =>
-    until(
-      () => chats.messages(chat),
-      (state) => state.approvals.length === 1
-    ).then((state) => state.approvals[0]!);
   const party = () =>
     golem.app.workspaces
       .allChatsIn(home.id)
       .find((candidate) => candidate.title === "Party");
-  const startShared =
-    'await tools.start_chat({ topic: "general", message: "Plan it", title: "Party" });';
   try {
-    // Without her answer, nothing of her private chat reaches the topic that Bob sees.
-    const denied = await start(startShared);
-    const asked = await waiting(denied);
-    expect(asked).toMatchObject({
-      tool: "start_chat",
-      text: "Start a chat in #general with: Plan it, which Bob can see",
-      approverId: alice.id,
-      allowsTurn: false,
-    });
-    chats.answerApproval(denied.id, asked.id, alice, false, "once");
-    await answeredIn(chats, home.id, denied.id);
-    expect(toolResults.at(-1)).toContain("Alice did not allow this.");
-    expect(party()).toBeUndefined();
-
-    const allowed = await start(startShared);
-    chats.answerApproval(
-      allowed.id,
-      (await waiting(allowed)).id,
-      alice,
-      true,
-      "once"
+    // The agent decides: no approval card, and the chat in the topic that Bob sees starts at once.
+    const started = await start(
+      'await tools.start_chat({ topic: "general", message: "Plan it", title: "Party" });'
     );
-    await answeredIn(chats, home.id, allowed.id);
+    await answeredIn(chats, home.id, started.id);
+    expect(toolResults.at(-1)).toContain("finished");
+    expect((await chats.messages(started)).approvals).toEqual([]);
     expect(golem.app.workspaces.inChat(party()!.id, alice.id)).toBe(true);
     expect(golem.app.workspaces.inChat(party()!.id, bob.id)).toBe(false);
 
-    // She takes part in that chat now, so a message to it asks nothing.
-    const again = await start(
+    const sent = await start(
       `await tools.send_to_chat({ chat: "${party()!.id}", message: "Soup" });`
     );
-    await answeredIn(chats, home.id, again.id);
+    await answeredIn(chats, home.id, sent.id);
     expect(toolResults.at(-1)).toContain("finished");
+    expect((await chats.messages(sent)).approvals).toEqual([]);
 
     // A settled chat takes work only with reopen.
     golem.app.workspaces.setChatSettled(home.id, party()!.id, alice, true);

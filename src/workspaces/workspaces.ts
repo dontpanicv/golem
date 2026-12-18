@@ -444,8 +444,8 @@ export class Workspaces {
   }
 
   /**
-   * Records that a person takes part in a chat: they started it, wrote in it, or allowed Golem to write there for
-   * them. In a chat every member sees, that is their consent to put their private matters there.
+   * Records that a person takes part in a chat: they started it, Golem started it for them, or they wrote in it. In a
+   * chat every member sees, that is their consent to put their private matters there.
    */
   joinChat(chatId: string, userId: string): void {
     this.database

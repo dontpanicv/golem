@@ -799,12 +799,11 @@ Errors other than `401`, `204`, and `404` have the body `{ error: string }`.
 - A connector tool that acts as a person, such as `google_mail_send`, `google_mail_send_draft`,
   `whatsapp_send`, `whatsapp_send_file`, or a `google_calendar_*_event` call with `notify`, waits for an approval before every call, which shows what it sends: from the person who added the credential that it uses while
   they are a member, else from the turn's person. `"turn"` allows only that call. A routine's script cannot call it.
-- What an agent takes from a private chat (a person's own chat or a chat of their private topic) to a place that
-  others see waits for an approval from that person: `start_chat` in a shared topic, `send_to_chat` to a shared chat
-  that the person takes no part in, `move_chat` of a private chat to a shared topic, and `save_file` with a shared
-  `topic`. The approval names who can see it. A person takes part in a chat that they started, wrote in, or allowed,
-  so each shared chat asks once. `send_to_chat` to a settled chat needs `reopen`, which is only for work that
-  continues that chat's matter.
+- An agent's work from a private chat (a person's own chat or a chat of their private topic) stays private by
+  default. The agent takes it to a place that others see (`start_chat` in a shared topic, `send_to_chat` to a shared
+  chat, `move_chat` to a shared topic, or `save_file` with a shared `topic`) when it has a good reason, and nobody
+  allows that. `send_to_chat` to a settled chat needs `reopen`, which is only for work that continues that chat's
+  matter.
 - Agents reach public addresses only: the browser and `save_file` go through Golem's egress proxy, which refuses
   loopback, private, link-local, and other non-public addresses after each DNS answer and redirect. Each person of a
   chat has a browser of their own, with their own logins.

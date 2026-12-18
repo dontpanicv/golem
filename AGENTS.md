@@ -50,10 +50,10 @@ addresses, or code and data from employers or clients.
   suggestion. "Read for me" (`credential.watched`) is standing consent for `src/intake/` to read that account,
   retain useful context and infer future checks. A useful development adds a visible source message and files to the
   existing subject chat, including an existing matching shared chat that the person takes part in
-  (`chat_participant`: they started it, wrote in it, or allowed it); a new matter and silent filing stay in
-  the person's private topics. An agent's work leaves a private chat for a chat or a topic that others see only after
-  its person allows it in the chat (`allowShared` in `src/chats/chats.ts`), once for each chat. A chat holds one
-  matter (`SAME_MATTER`): who may see it comes before what it is about. Golem is the
+  (`chat_participant`: they or Golem for them started it, or they wrote in it); a new matter and silent filing stay in
+  the person's private topics. An agent's work stays private by default; the agent itself takes it to a chat or a
+  topic that others see when it has a good reason (`INSTRUCTIONS` in `src/chats/chats.ts`), and nobody allows that.
+  A chat holds one matter (`SAME_MATTER`): who may see it comes before what it is about. Golem is the
   person's second brain, with three mandates. Track is the default: no source starts an agent, and an agent does
   research, analysis, or a draft only when a person asks. Prepare is a topic's standing request (`topic.prepare`,
   the `prepare_topic` tool): there an ask of the morning review starts the chat's agent on its next step, which it
