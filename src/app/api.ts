@@ -46,19 +46,26 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   return body as Record<string, unknown>;
 }
 
+/** How fast a stream of states sends at most, so that one chat cannot fill the line that everyone shares. */
+const STATE_BYTES_PER_MS = 512;
+
 /**
  * A server-sent events response that runs until the client disconnects, or until `recheck` throws before an event or
- * a ping, as when the person is no longer a member.
+ * a ping, as when the person is no longer a member. With `keep` "latest" each event is a whole state, so a slow client
+ * gets only the newest one; "every" sends them all.
  */
 export function eventStream(
   start: (
     send: (event: string, data: unknown) => void
   ) => Promise<() => Promise<void>>,
-  recheck: () => unknown
+  recheck: () => unknown,
+  keep: "latest" | "every"
 ): Response {
   const encoder = new TextEncoder();
   let stop: (() => Promise<void>) | undefined;
   let ping: ReturnType<typeof setInterval> | undefined;
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  let flush: () => void = () => undefined;
   // A watcher can still send while its stop runs, after the client has gone.
   let cancelled = false;
   const body = new ReadableStream<Uint8Array>({
@@ -70,17 +77,40 @@ export function eventStream(
         } catch {
           cancelled = true;
           clearInterval(ping);
+          clearTimeout(rest);
           controller.close();
           stop?.().catch(() => undefined);
           return false;
         }
       };
-      const send = (event: string, data: unknown) => {
-        if (!cancelled && allowed()) {
-          controller.enqueue(
-            encoder.encode(`event: ${event}\ndata: ${clientJson(data)}\n\n`)
+      const waiting: { event: string; data: unknown }[] = [];
+      // Sends what waits once the client took what it got before.
+      flush = () => {
+        while (
+          !(cancelled || rest) &&
+          waiting.length > 0 &&
+          controller.desiredSize! > 0 &&
+          allowed()
+        ) {
+          const { event, data } = waiting.shift()!;
+          const bytes = encoder.encode(
+            `event: ${event}\ndata: ${clientJson(data)}\n\n`
           );
+          controller.enqueue(bytes);
+          if (keep === "latest") {
+            rest = setTimeout(() => {
+              rest = undefined;
+              flush();
+            }, bytes.length / STATE_BYTES_PER_MS);
+          }
         }
+      };
+      const send = (event: string, data: unknown) => {
+        if (keep === "latest") {
+          waiting.length = 0;
+        }
+        waiting.push({ event, data });
+        flush();
       };
       const stopping = await start(send);
       if (cancelled) {
@@ -91,14 +121,19 @@ export function eventStream(
       stop = stopping;
       // Comments keep proxies and idle timers from closing a quiet stream.
       ping = setInterval(() => {
-        if (allowed()) {
+        // A client that still has something to read needs no ping.
+        if (allowed() && controller.desiredSize! > 0) {
           controller.enqueue(encoder.encode(": ping\n\n"));
         }
       }, 15_000);
     },
+    pull() {
+      flush();
+    },
     async cancel() {
       cancelled = true;
       clearInterval(ping);
+      clearTimeout(rest);
       await stop?.();
     },
   });

@@ -98,11 +98,14 @@ export function ownMessage(id: string, text: string): Message {
  */
 export function delivery(chatId: string): Promise<boolean> {
   const userId = queryClient.getQueryData(meQuery.queryKey)?.user.id;
-  const mine = (state: ChatState | undefined) =>
-    state?.messages.filter((message) => message.authorId === userId).length ??
-    0;
-  const before = mine(streamed.get(chatId));
-  return nextState(chatId, (state) => mine(state) > before);
+  const before = new Set(
+    streamed.get(chatId)?.messages.map((message) => message.id)
+  );
+  return nextState(chatId, (state) =>
+    state.messages.some(
+      (message) => message.authorId === userId && !before.has(message.id)
+    )
+  );
 }
 
 /** Starts a chat in a topic; its first message is its title. */
@@ -137,20 +140,32 @@ export function answerApproval(
   });
 }
 
+/** The messages of a chat before one of its messages, and whether it has even earlier ones. */
+export function earlierMessages(
+  chatId: string,
+  before: string
+): Promise<ChatState> {
+  return request(`/chats/${chatId}?before=${encodeURIComponent(before)}`);
+}
+
 /**
  * Follows a chat while its page is open: every change goes into its messages. `onChange` runs after each one, as
- * files and artifacts come with messages. Gives whether the agent works, and what it waits for a person to allow.
+ * files and artifacts come with messages. Gives whether the agent works, what it waits for a person to allow, and
+ * whether the chat has messages before the ones the stream sends.
  */
 export function useChatStream(
   workspaceId: string,
   chatId: string,
   onChange: () => void
-): { running: boolean; approvals: readonly Approval[] } {
+): { running: boolean; approvals: readonly Approval[]; earlier: boolean } {
   const [running, setRunning] = useState(
     () => streamed.get(chatId)?.running ?? false
   );
   const [approvals, setApprovals] = useState<readonly Approval[]>(
     () => streamed.get(chatId)?.approvals ?? []
+  );
+  const [earlier, setEarlier] = useState(
+    () => streamed.get(chatId)?.earlier ?? false
   );
   useEffect(() => {
     let source: EventSource | undefined;
@@ -176,6 +191,7 @@ export function useChatStream(
         write(chatId, state);
         setRunning(state.running);
         setApprovals(state.approvals);
+        setEarlier(state.earlier);
         for (const listener of waiting.get(chatId) ?? []) {
           listener(state);
         }
@@ -190,19 +206,28 @@ export function useChatStream(
       source?.close();
     };
   }, [workspaceId, chatId, onChange]);
-  return { running, approvals };
+  return { running, approvals, earlier };
 }
 
 /**
  * Writes only the messages that changed, so a streaming answer renders only itself again, and takes out the ones the
  * chat no longer has: a streaming answer gets a new id once it is stored. Messages sent from here stay until then.
+ * The state has only the newest messages, so the ones before them stay too, unless messages between are missing.
  */
 function write(chatId: string, state: ChatState): void {
   const messages = messagesOf(chatId);
   const current = new Set(state.messages.map((message) => message.id));
-  const gone = [...messages.keys()].filter(
-    (key) => !(current.has(String(key)) || String(key).startsWith("local-"))
-  );
+  const [oldest] = state.messages;
+  const start =
+    state.earlier && oldest && messages.has(oldest.id)
+      ? oldest.time
+      : Number.NEGATIVE_INFINITY;
+  const gone = [...messages.values()]
+    .filter(
+      ({ id, time }) =>
+        !(current.has(id) || id.startsWith("local-") || time < start)
+    )
+    .map(({ id }) => id);
   const changed = state.messages.filter(
     (message) =>
       JSON.stringify(messages.get(message.id)) !== JSON.stringify(message)

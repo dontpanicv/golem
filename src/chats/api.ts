@@ -2,6 +2,7 @@ import { api, eventStream } from "../app/api.ts";
 import type { Route } from "../app/http.ts";
 import { fileResponse, json } from "../app/http.ts";
 import { HttpError } from "../platform/errors.ts";
+import { messagePage } from "./chats.ts";
 
 /** Chats, and the files of topics and of the workspace, for the iOS app. Messages and files post as JSON, or as a multipart form with files. */
 export const chatApiRoutes: readonly Route[] = [
@@ -48,11 +49,12 @@ export const chatApiRoutes: readonly Route[] = [
   [
     "GET",
     "/api/v1/chats/:chat",
-    api(async ({ app, user, params }) => {
+    api(async ({ app, user, params, request }) => {
       const chat = app.workspaces.chat(params.chat!, user);
+      const before = new URL(request.url).searchParams.get("before");
       return json({
         chat: summary(chat),
-        ...(await app.chats.messages(chat)),
+        ...messagePage(await app.chats.messages(chat), before ?? undefined),
       });
     }),
   ],
@@ -105,7 +107,7 @@ export const chatApiRoutes: readonly Route[] = [
               .chatsIn(chat.workspaceId, user.id)
               .find((candidate) => candidate.id === chat.id);
             if (current) {
-              send("chat", { chat: summary(current), ...state });
+              send("chat", { chat: summary(current), ...messagePage(state) });
             }
           });
           // While a screen follows the chat, its person sees what happens there and gets no notification for it.
@@ -115,7 +117,8 @@ export const chatApiRoutes: readonly Route[] = [
             await stop();
           };
         },
-        () => app.workspaces.chat(params.chat!, user)
+        () => app.workspaces.chat(params.chat!, user),
+        "latest"
       );
     }),
   ],
@@ -130,7 +133,8 @@ export const chatApiRoutes: readonly Route[] = [
           app.chats.watchWorking(params.workspace!, user, (chatIds) =>
             send("working", { chatIds })
           ),
-        () => app.workspaces.requireMember(params.workspace!, user)
+        () => app.workspaces.requireMember(params.workspace!, user),
+        "latest"
       );
     }),
   ],

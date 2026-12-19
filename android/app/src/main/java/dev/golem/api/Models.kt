@@ -121,9 +121,22 @@ data class SavedFiles(val files: List<SavedFile>)
 data class ChatState(
     val chat: ChatSummary,
     val messages: List<Message>,
+    /** Whether the chat has messages before these. */
+    val earlier: Boolean,
     val running: Boolean,
     val approvals: List<Approval> = emptyList(),
-)
+) {
+    /**
+     * This state after `known`, with the earlier messages that `known` has. When messages between the two are
+     * missing, only this state's messages stay.
+     */
+    fun following(known: ChatState?): ChatState {
+        val oldest = messages.firstOrNull() ?: return this
+        val index = known?.messages?.indexOfFirst { it.id == oldest.id } ?: -1
+        if (known == null || index < 0) return this
+        return copy(messages = known.messages.take(index) + messages, earlier = known.earlier)
+    }
+}
 
 /** An action the agent waits for one person to allow, or for any member when `approverId` is null. */
 @Serializable

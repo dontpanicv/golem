@@ -97,7 +97,13 @@ type Step = {
 };
 type FileRef = { id: string; name: string };
 type SavedFile = { id: string; name: string; size: number; time: number }; // size in bytes; ids are UUIDv7
-type ChatState = { chat: ChatSummary; messages: Message[]; running: boolean; approvals: Approval[] };
+type ChatState = {
+	chat: ChatSummary;
+	messages: Message[]; // the newest ones, oldest first: about 100 KB, and at least 10
+	earlier: boolean; // the chat has messages before these
+	running: boolean;
+	approvals: Approval[];
+};
 type Approval = {
 	id: string;
 	tool: string; // such as "hands_exec"
@@ -304,10 +310,10 @@ Every delete is soft: Golem keeps what was deleted, hidden, and no route, page, 
 | `GET /api/v1/workspaces/:workspaceId/orchestrator` | | `ChatSummary` of the person's own orchestrator in the workspace; the first call makes it |
 | `GET /api/v1/workspaces/:workspaceId/chats?topic=&since=&before=&order=` | | `{ chats: ListedChat[] }`; all topic chats the person sees, including settled ones. All parameters are optional: `topic` is a name with or without `#`; `since` is inclusive and `before` exclusive, both filter last activity with an ISO 8601 date (UTC) or timestamp with a UTC offset; `order` is `newest` (default) or `oldest`. `400` for invalid dates, date ranges, or order; `404` for a topic the person does not see. Orchestrators are not topic chats |
 | `POST /api/v1/workspaces/:workspaceId/chats` | `{ topicId, text }` | `ChatSummary`; `text` becomes the first message, and its first line the title until the model names the subject in a few words |
-| `GET /api/v1/chats/:chatId` | | `ChatState` |
+| `GET /api/v1/chats/:chatId?before=` | | `ChatState`; with `before`, the id of a message, `messages` are the ones before it. `404` for a message that the chat does not have |
 | `POST /api/v1/workspaces/:workspaceId/chats/:chatId/settled` | `{ settled: boolean }` | `ChatSummary`; settled chats stay available in their topic, and any new message in one, such as a routine's answer, opens it again; `400` for the orchestrator |
 | `POST /api/v1/workspaces/:workspaceId/chats/:chatId/topic` | `{ topicId }` | `ChatSummary`; the chat moves to another topic that the person sees, with its artifacts, the files of its topic that no other chat there mentions, its routine, its open suggestions, and what Golem learned from it, and gets a note of who moved it. Only the person who started a chat moves it into their private topic. `400` for the orchestrator, `403` into a private topic for another person, `404` for a topic the person does not see, `409` while its agent works. Agents move a chat with `move_chat` when a person asks |
-| `GET /api/v1/chats/:chatId/events` | | Server-sent events: `event: chat`, `data: ChatState` after every change |
+| `GET /api/v1/chats/:chatId/events` | | Server-sent events: `event: chat`, `data: ChatState` after every change; a state that a newer one replaced before the client could take it is left out. Keep the messages before the first one of an event when you already have that one, else take only the event's |
 | `POST /api/v1/chats/:chatId/messages` | `{ text, voice?, requestId? }` | `204`; a retry with the same `requestId` sends nothing again |
 | `POST /api/v1/chats/:chatId/approvals/:approvalId` | `{ allow: boolean, scope: "once" \| "turn" }` | `204`; `allow` runs the command once, or with `"turn"` also the rest of the turn's flagged commands on that machine. `403` for a person who is not the approver; `404` when the approval ended or the person is not a member |
 | `POST /api/v1/chats/:chatId/live-activity` | `{ token, environment }` | `204`; a Live Activity of the iPhone, with this push token in hex and `"sandbox"` or `"production"`, follows the work for the person's newest message in the chat. Golem pushes an `ActivityState` when it changes, an alert while it waits for the person, and the end 5 seconds after the last chat of the work stops, which takes it away at once: the answer's notification tells how it went. A newer activity of the person for the chat ends the older one. |

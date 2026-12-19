@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,9 +99,21 @@ fun ConversationView(chatId: String, artifactId: String? = null) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             session.chatOnScreen = chatId
             try {
-                follow(session, chatId, { state = it; failure = null }, { failure = it })
+                follow(session, chatId, { state = it.following(state); failure = null }, { failure = it })
             } finally {
                 if (session.chatOnScreen == chatId) session.chatOnScreen = null
+            }
+        }
+    }
+
+    // The server sends only the newest messages; the ones before them load when the person gets there.
+    suspend fun loadEarlier() {
+        val oldest = state?.messages?.firstOrNull()?.id ?: return
+        session.run {
+            val page = session.api.chatBefore(chatId, oldest)
+            val current = state
+            if (current?.messages?.firstOrNull()?.id == oldest) {
+                state = current.copy(messages = page.messages + current.messages, earlier = page.earlier)
             }
         }
     }
@@ -186,7 +199,7 @@ fun ConversationView(chatId: String, artifactId: String? = null) {
                 current == null && failure != null -> EmptyState(failure!!)
                 current == null -> Loading()
                 current.messages.isEmpty() -> EmptyState("Ask Golem anything", Modifier.padding(padding))
-                else -> Messages(current, approvals, chatId, padding, opener)
+                else -> Messages(current, approvals, chatId, padding, opener, ::loadEarlier)
             }
         }
     }
@@ -202,13 +215,15 @@ fun ConversationView(chatId: String, artifactId: String? = null) {
 @Composable
 private fun Messages(
     state: ChatState, approvals: List<Approval>, chatId: String, padding: PaddingValues,
-    openFile: (FileRef) -> Unit,
+    openFile: (FileRef) -> Unit, loadEarlier: suspend () -> Unit,
 ) {
     val messages = state.messages
     val list = rememberLazyListState()
     val focus = LocalFocusManager.current
     // The list starts at its end, and new messages and approvals keep the newest in view while the person is there.
     LaunchedEffect(messages.size, approvals.size) { if (list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
+    val atStart by remember { derivedStateOf { list.layoutInfo.totalItemsCount > 0 && !list.canScrollForward } }
+    LaunchedEffect(atStart, messages.first().id) { if (atStart && state.earlier) loadEarlier() }
     Box {
     LazyColumn(
         Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }, state = list, reverseLayout = true,

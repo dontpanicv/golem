@@ -7,7 +7,7 @@ import type {
 import type * as Server from "../src/artifacts/artifacts.ts";
 import type {
   Brief,
-  ChatMessages,
+  ChatPage,
   LearnedItem,
   ListedChat,
   Message,
@@ -50,7 +50,7 @@ const checks: true[] = [
   true satisfies Fits<Brief, Web.Brief>,
   true satisfies Fits<Message, Web.Message>,
   true satisfies Fits<SavedFile, Web.SavedFile>,
-  true satisfies Fits<ChatMessages & { chat: ChatSummary }, Web.ChatState>,
+  true satisfies Fits<ChatPage & { chat: ChatSummary }, Web.ChatState>,
   true satisfies Fits<SearchResponse, Web.SearchResponse>,
   true satisfies Fits<RecentSearch, Web.RecentSearch>,
   true satisfies Fits<Integration, Web.Integration>,

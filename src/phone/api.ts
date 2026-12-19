@@ -14,7 +14,8 @@ export const phoneApiRoutes: readonly Route[] = [
           );
           return async () => close();
         },
-        () => undefined
+        () => undefined,
+        "every"
       )
     ),
   ],

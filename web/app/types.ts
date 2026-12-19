@@ -108,6 +108,8 @@ export interface SavedFile {
 export interface ChatState {
   readonly chat: ChatSummary;
   readonly messages: readonly Message[];
+  /** Whether the chat has messages before these. */
+  readonly earlier: boolean;
   readonly running: boolean;
   readonly approvals: readonly Approval[];
 }

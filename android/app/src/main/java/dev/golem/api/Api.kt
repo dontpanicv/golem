@@ -141,6 +141,9 @@ class Api {
 
     suspend fun chat(id: String): ChatState = get("/api/v1/chats/$id")
 
+    /** The messages of a chat before one of its messages. */
+    suspend fun chatBefore(id: String, messageId: String): ChatState = get("/api/v1/chats/$id?before=$messageId")
+
     /** `voice`: spoken in a conversation, so the answer is written to be read aloud. */
     suspend fun sendMessage(
         chatId: String, text: String, files: List<File>, voice: Boolean = false, progress: UploadShare? = null,

@@ -154,8 +154,6 @@ final class APIClient {
 
     // MARK: Chats
 
-    func chat(_ id: String) async throws -> ChatState { try await get("/api/v1/chats/\(id)") }
-
     /// `voice`: spoken in a conversation, so the answer is written to be read aloud.
     func sendMessage(
         chatID: String, text: String, files: [URL], voice: Bool = false, progress: UploadShare? = nil
@@ -342,6 +340,13 @@ final class APIClient {
 
     func decode<Response: Decodable>(_ data: Data) throws -> Response {
         try JSONDecoder().decode(Response.self, from: data)
+    }
+}
+
+extension APIClient {
+    /// The newest messages of a chat, or the ones before one of its messages.
+    func chat(_ id: String, before messageID: String? = nil) async throws -> ChatState {
+        try await get("/api/v1/chats/\(id)" + (messageID.map { "?before=\($0)" } ?? ""))
     }
 }
 

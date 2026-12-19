@@ -24,6 +24,7 @@ struct ConversationView: View {
     /// stutter while the agent works; older messages join as the person scrolls up.
     @State private var shown = Self.page
     private static let page = 40
+    @State private var loadingEarlier = false
     @State private var atStart = false
     @State private var scrollIdle = true
     @State private var position = ScrollPosition()
@@ -47,7 +48,7 @@ struct ConversationView: View {
             VStack(alignment: .leading, spacing: 0) {
                 let messages = state?.messages ?? []
                 let first = max(0, messages.count - shown)
-                if first > 0 {
+                if first > 0 || state?.earlier == true {
                     Color.clear.frame(height: 1).onScrollVisibilityChange { visible in
                         atStart = visible
                         showOlder()
@@ -213,14 +214,6 @@ struct ConversationView: View {
         (state?.approvals ?? []).filter { $0.approverId == nil || $0.approverId == session.user?.id }
     }
 
-    /// Adds older messages only at rest: while the list moves, the rows added above it would make it jump.
-    private func showOlder() {
-        guard atStart, scrollIdle, let messages = state?.messages, shown < messages.count else { return }
-        let oldest = messages[messages.count - shown].id
-        shown += Self.page
-        position.scrollTo(id: oldest, anchor: .top)
-    }
-
     /// The suggestions over the composer; a conversation takes the composer's place.
     private var bottomBar: some View {
         ComposerRow {
@@ -254,11 +247,11 @@ struct ConversationView: View {
                 // The first messages show at once, so the list does not measure its rows while they slide in.
                 var transaction = Transaction()
                 transaction.disablesAnimations = state == nil
-                withTransaction(transaction) { state = loaded }
+                withTransaction(transaction) { state = loaded.following(state) }
                 failure = nil
                 var opened = false
                 try await session.api.chatEvents(chatID) { next in
-                    state = next
+                    state = next.following(state)
                     delay = .seconds(1)
                     // The stream reads the chat's notifications before its first event.
                     if !opened {
@@ -271,6 +264,35 @@ struct ConversationView: View {
             }
             try? await Task.sleep(for: delay)
             delay = min(delay * 2, .seconds(16))
+        }
+    }
+}
+
+extension ConversationView {
+    /// Adds older messages only at rest: while the list moves, the rows added above it would make it jump.
+    private func showOlder() {
+        guard atStart, scrollIdle, let messages = state?.messages else { return }
+        guard shown < messages.count else {
+            if state?.earlier == true { loadEarlier() }
+            return
+        }
+        let oldest = messages[messages.count - shown].id
+        shown += Self.page
+        position.scrollTo(id: oldest, anchor: .top)
+    }
+
+    /// The server sends only the newest messages; the ones before them load when the person gets there.
+    private func loadEarlier() {
+        guard !loadingEarlier, let oldest = state?.messages.first?.id else { return }
+        loadingEarlier = true
+        Task {
+            defer { loadingEarlier = false }
+            guard let page = try? await session.api.chat(chatID, before: oldest),
+                  state?.messages.first?.id == oldest else { return }
+            shown = state?.messages.count ?? shown
+            state?.messages.insert(contentsOf: page.messages, at: 0)
+            state?.earlier = page.earlier
+            showOlder()
         }
     }
 }

@@ -192,11 +192,25 @@ indirect enum JSONValue: Codable, Hashable {
     }
 }
 
+/// The newest messages of a chat, and what its agent does now.
 struct ChatState: Codable, Hashable {
     let chat: ChatSummary
-    let messages: [Message]
+    var messages: [Message]
+    /// Whether the chat has messages before these.
+    var earlier: Bool
     let running: Bool
     let approvals: [Approval]
+
+    /// This state after `known`, with the earlier messages that `known` has. When messages between the two are
+    /// missing, only this state's messages stay.
+    func following(_ known: ChatState?) -> ChatState {
+        guard let known, let oldest = messages.first,
+              let index = known.messages.firstIndex(where: { $0.id == oldest.id }) else { return self }
+        var state = self
+        state.messages = known.messages[..<index] + messages
+        state.earlier = known.earlier
+        return state
+    }
 }
 
 /// An action the agent waits for one person to allow, or for any member when `approverId` is nil.

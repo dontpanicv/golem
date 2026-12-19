@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { fileHref } from "../app/api.ts";
 import { queryClient } from "../app/query.ts";
 import type { ChatSummary } from "../app/types.ts";
@@ -32,6 +33,7 @@ import { ApprovalRequest } from "./approval.tsx";
 import { Composer } from "./composer.tsx";
 import type { Place } from "./data.ts";
 import {
+  earlierMessages,
   filesOf,
   messagesOf,
   moveChat,
@@ -132,11 +134,13 @@ function Chat({
         .where(({ message }) => eq(message.chatId, chatId))
         .orderBy(({ message }) => message.time),
   });
-  const { running, approvals } = useChatStream(
+  const { running, approvals, earlier } = useChatStream(
     workspaceId,
     chatId,
     placeChanged
   );
+  const [beginning, setBeginning] = useState<string>();
+  const oldest = messages[0]?.id;
   const me = useQuery(meQuery).data?.user.id;
   const mine = approvals.filter(
     ({ approverId }) => approverId === null || approverId === me
@@ -209,6 +213,14 @@ function Chat({
           id="transcript"
           ref={followEnd}
         >
+          {earlier && oldest && !messages.some(({ id }) => id === beginning) ? (
+            <EarlierMessages
+              before={oldest}
+              chatId={chatId}
+              key={oldest}
+              onBeginning={setBeginning}
+            />
+          ) : null}
           {messages.map((message, index) => (
             <MessageView
               continued={continues(message, messages[index - 1])}
@@ -251,6 +263,48 @@ function Chat({
       <PlacePanel place={place} />
     </>
   );
+}
+
+/**
+ * Loads the messages before `before` when the start of the transcript shows, and keeps what the person reads in
+ * place. `onBeginning` gets the first message of the chat once it is here.
+ */
+function EarlierMessages({
+  chatId,
+  before,
+  onBeginning,
+}: {
+  chatId: string;
+  before: string;
+  onBeginning: (messageId: string) => void;
+}) {
+  const start = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = start.current!;
+    const transcript = element.parentElement!;
+    const load = async () => {
+      const page = await earlierMessages(chatId, before);
+      if (!element.isConnected) {
+        return;
+      }
+      const fromEnd = transcript.scrollHeight - transcript.scrollTop;
+      flushSync(() => {
+        messagesOf(chatId).utils.writeUpsert([...page.messages]);
+        if (!page.earlier) {
+          onBeginning(page.messages[0]?.id ?? before);
+        }
+      });
+      transcript.scrollTop = transcript.scrollHeight - fromEnd;
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        load().catch(showError);
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [chatId, before, onBeginning]);
+  return <div ref={start} />;
 }
 
 const topicRoute = getRouteApi("/signed-in/w/$workspaceId/topic/$topicId");

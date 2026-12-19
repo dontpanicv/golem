@@ -139,6 +139,12 @@ export interface ChatMessages {
   readonly approvals: readonly Approval[];
 }
 
+/** What the apps get of a chat: its newest messages, or the ones before a message. */
+export interface ChatPage extends ChatMessages {
+  /** Whether the chat has messages before these. */
+  readonly earlier: boolean;
+}
+
 export interface ChatListOptions {
   readonly topic?: string;
   readonly since?: string;
@@ -4498,6 +4504,37 @@ async function earlierEntries(
   return entries;
 }
 
+/** How much of a chat one page holds, in characters of JSON; it holds at least `PAGE_MESSAGES` messages. */
+const PAGE_SIZE = 100_000;
+const PAGE_MESSAGES = 10;
+
+/**
+ * The newest messages of a chat, or the newest ones before the message `before`. An orchestrator's chat never ends
+ * and goes to the apps after every change, so they get a page of it and load the earlier ones when a person asks.
+ */
+export function messagePage(state: ChatMessages, before?: string): ChatPage {
+  const end = before
+    ? state.messages.findIndex((message) => message.id === before)
+    : state.messages.length;
+  if (end < 0) {
+    throw notFound();
+  }
+  let start = end;
+  let size = 0;
+  while (start > 0) {
+    size += JSON.stringify(state.messages[start - 1]).length;
+    if (size > PAGE_SIZE && end - start >= PAGE_MESSAGES) {
+      break;
+    }
+    start -= 1;
+  }
+  return {
+    ...state,
+    messages: state.messages.slice(start, end),
+    earlier: start > 0,
+  };
+}
+
 /**
  * The messages of a chat: the entries a compaction left out of the view first, then the view's. The agent's work
  * after a message, up to the next one, is one answer: its last words are the text, and the thoughts, tool calls, and
@@ -4770,7 +4807,7 @@ function toolStep(
 
 /** A chat link as agents write it: `[title](chat:<id>)`. */
 const CHAT_LINK = /\[[^\]\n]+\]\(chat:[\w-]+\)/;
-/** How much of a tool call's arguments and result the transcript keeps; the transcript is sent after every change. */
+/** How much of a tool call's arguments and result the transcript keeps; the newest messages are sent after every change. */
 const DETAIL_LIMIT = 1000;
 
 function clip(text: string): string {
