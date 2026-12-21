@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { request } from "../app/api.ts";
+import { followEvents, request } from "../app/api.ts";
 import type { ChatSummary, Topic } from "../app/types.ts";
 import {
   Button,
@@ -164,17 +164,22 @@ function useWorking(workspaceId: string | undefined): ReadonlySet<string> {
     if (!workspaceId) {
       return;
     }
-    const source = new EventSource(`/api/v1/workspaces/${workspaceId}/working`);
-    source.addEventListener("working", (event) => {
-      const { chatIds } = JSON.parse(event.data) as { chatIds: string[] };
-      setWorking(new Set(chatIds));
-      refreshWorkspace(workspaceId);
-      // A run that ends notifies a moment later.
-      setTimeout(() => refreshInbox(workspaceId), 1000);
-    });
+    const clear = () => setWorking(new Set());
+    const stop = followEvents(
+      `/api/v1/workspaces/${workspaceId}/working`,
+      (stream) =>
+        stream.addEventListener("working", (event) => {
+          const { chatIds } = JSON.parse(event.data) as { chatIds: string[] };
+          setWorking(new Set(chatIds));
+          refreshWorkspace(workspaceId);
+          // A run that ends notifies a moment later.
+          setTimeout(() => refreshInbox(workspaceId), 1000);
+        }),
+      clear
+    );
     return () => {
-      source.close();
-      setWorking(new Set());
+      stop();
+      clear();
     };
   }, [workspaceId]);
   return working;

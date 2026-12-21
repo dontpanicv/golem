@@ -61,6 +61,48 @@ export function fileHref(workspaceId: string, fileId: string): string {
 }
 
 /**
+ * Follows an event stream of `docs/api.md` while the page shows, until the returned stop is called. `listen` adds the
+ * listeners to each stream it opens; `lost` runs when a stream fails, as its last events may be old now. A hidden page
+ * closes the stream, and a visible page opens it again, which sends the current state.
+ *
+ * @example
+ * const stop = followEvents("/api/v1/workspaces/w1/working", (stream) => stream.addEventListener("working", show), clear);
+ */
+export function followEvents(
+  url: string,
+  listen: (stream: EventSource) => void,
+  lost: () => void = () => undefined
+): () => void {
+  let stream: EventSource | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const follow = () => {
+    clearTimeout(retry);
+    stream?.close();
+    stream = undefined;
+    if (document.hidden) {
+      return;
+    }
+    const opened = new EventSource(url);
+    opened.addEventListener("error", () => {
+      lost();
+      // The browser itself retries a dropped connection, but not one refused with a status, as a proxy's 502.
+      if (opened.readyState === EventSource.CLOSED) {
+        retry = setTimeout(follow, 2000);
+      }
+    });
+    listen(opened);
+    stream = opened;
+  };
+  follow();
+  document.addEventListener("visibilitychange", follow);
+  return () => {
+    document.removeEventListener("visibilitychange", follow);
+    clearTimeout(retry);
+    stream?.close();
+  };
+}
+
+/**
  * Set when a session ends or a sign-in starts: the browser's copy and its outbox wait until Golem says whose session
  * this is (`confirmPerson` in `query.ts`). Every tab sees it.
  */

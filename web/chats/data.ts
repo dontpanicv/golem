@@ -2,7 +2,7 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 import { createCollection } from "@tanstack/react-db";
 import { queryOptions } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { request } from "../app/api.ts";
+import { followEvents, request } from "../app/api.ts";
 import { keyed } from "../app/collections.ts";
 import { queryClient } from "../app/query.ts";
 import type {
@@ -168,14 +168,8 @@ export function useChatStream(
     () => streamed.get(chatId)?.earlier ?? false
   );
   useEffect(() => {
-    let source: EventSource | undefined;
     // A hidden page closes the stream, so Golem sends this chat's notifications as pushes.
-    const follow = () => {
-      source?.close();
-      source = document.hidden ? undefined : open();
-    };
-    const open = () => {
-      const stream = new EventSource(`/api/v1/chats/${chatId}/events`);
+    return followEvents(`/api/v1/chats/${chatId}/events`, (stream) => {
       let opened = false;
       stream.addEventListener("open", () => {
         opened = false;
@@ -197,14 +191,7 @@ export function useChatStream(
         }
         onChange();
       });
-      return stream;
-    };
-    follow();
-    document.addEventListener("visibilitychange", follow);
-    return () => {
-      document.removeEventListener("visibilitychange", follow);
-      source?.close();
-    };
+    });
   }, [workspaceId, chatId, onChange]);
   return { running, approvals, earlier };
 }
